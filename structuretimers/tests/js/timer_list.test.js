@@ -111,25 +111,32 @@ class FakeElement {
     }
 }
 
-/** Stand-in for the api object of a datatable. */
+/** Stand-in for the api object of a datatable, which records updates. */
 class FakeTableApi {
     constructor(rows) {
         this._rows = rows;
-        this.redrawnRows = [];
+        this.updatedCells = [];
+        this.updatedRows = [];
     }
 
     rows() {
         return {
             every: (callback) => {
-                for (const data of this._rows) {
-                    callback.call({ data: () => data });
-                }
+                this._rows.forEach((data, idx) => {
+                    callback.call({ data: () => data, index: () => idx });
+                });
             },
         };
     }
 
-    row() {
-        return { data: (data) => this.redrawnRows.push(data) };
+    row(rowSelector) {
+        return { data: (data) => this.updatedRows.push([rowSelector, data]) };
+    }
+
+    cell(rowIdx, columnIdx) {
+        return {
+            data: (data) => this.updatedCells.push([rowIdx, columnIdx, data]),
+        };
     }
 }
 
@@ -356,19 +363,17 @@ describe("createFilterDropDown", () => {
 });
 
 describe("updateTimers", () => {
-    test("should redraw only timers which have not passed", () => {
+    test("should update only the countdown of timers which have not passed", () => {
         // given
         const ctx = loadTimerListJs();
-        const current = { date: "2026-12-21T10:00:00Z", is_passed: false };
         const passed = { date: "2026-12-19T10:00:00Z", is_passed: true };
-        const table = new FakeTableApi([current, passed]);
+        const current = { date: "2026-12-21T10:00:00Z", is_passed: false };
+        const table = new FakeTableApi([passed, current]);
         // when
         ctx.updateTimers(table);
         // then
-        assert.equal(table.redrawnRows.length, 1);
-        assert.equal(table.redrawnRows[0], current);
-        assert.equal(current.local_time, "2026-12-21T10:00:00Z");
-        assert.equal(passed.local_time, undefined);
+        assert.deepEqual(table.updatedCells, [[1, 1, "2026-12-21T10:00:00Z"]]);
+        assert.deepEqual(table.updatedRows, []); // rebuilding rows reloads icons
     });
 });
 

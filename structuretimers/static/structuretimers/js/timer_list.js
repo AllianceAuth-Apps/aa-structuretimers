@@ -156,13 +156,16 @@ function handleTimerDetailsModal(getTimerDataUrl) {
     });
 }
 
-/* redraw the countdowns of all timers in the table, which have not passed */
+const LOCAL_TIME_COLUMN_IDX = 1;
+
+/* redraw the countdowns of all timers in the table, which have not passed.
+Only the countdown cell is updated, because rebuilding a whole row
+makes the browser reload its images every second. */
 function updateTimers(table) {
     table.rows().every(function () {
-        var d = this.data();
+        const d = this.data();
         if (!d["is_passed"]) {
-            d["local_time"] = d["date"];
-            table.row(this).data(d);
+            table.cell(this.index(), LOCAL_TIME_COLUMN_IDX).data(d["date"]);
         }
     });
 }
