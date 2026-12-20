@@ -27,8 +27,7 @@ def bytes_from_file(filename, chunksize=8192):
         while True:
             chunk = f.read(chunksize)
             if chunk:
-                for b in chunk:
-                    yield b
+                yield from chunk
             else:
                 break
 

@@ -1,11 +1,8 @@
 """Models."""
 
-# pylint: disable=too-many-lines
-
 import datetime as dt
 import json
 from time import sleep
-from typing import List, Optional, Tuple
 
 import dhooks_lite
 from multiselectfield import MultiSelectField
@@ -70,7 +67,7 @@ def _task_schedule_notifications_for_timer():
     return schedule_notifications_for_timer
 
 
-class General(models.Model):
+class General(models.Model):  # noqa: DJ008
     """Meta model for app permissions"""
 
     class Meta:
@@ -105,7 +102,7 @@ class DiscordWebhook(models.Model):
             "https://discordapp.com/api/webhooks/123456/abcdef"
         ),
     )
-    notes = models.TextField(
+    notes = models.TextField(  # noqa: DJ001
         null=True,
         default=None,
         blank=True,
@@ -118,6 +115,7 @@ class DiscordWebhook(models.Model):
     )
 
     def __init__(self, *args, **kwargs) -> None:
+        """Connect the message queues of this webhook."""
         super().__init__(*args, **kwargs)
         redis_client = get_redis_client()
         self._main_queue = SimpleMQ(redis_client, f"{__title__}_webhook_{self.pk}_main")
@@ -133,11 +131,11 @@ class DiscordWebhook(models.Model):
 
     def send_message(
         self,
-        content: Optional[str] = None,
-        embeds: Optional[List[dhooks_lite.Embed]] = None,
-        tts: Optional[bool] = None,
-        username: Optional[str] = None,
-        avatar_url: Optional[str] = None,
+        content: str | None = None,
+        embeds: list[dhooks_lite.Embed] | None = None,
+        tts: bool | None = None,
+        username: str | None = None,
+        avatar_url: str | None = None,
     ) -> int:
         """Adds Discord message to queue for later sending
 
@@ -250,9 +248,9 @@ class DiscordWebhook(models.Model):
     @classmethod
     def create_discord_link(cls, name: str, url: str) -> str:
         """Returns a link in markdown format for Disord."""
-        return f"[{str(name)}]({str(url)})"
+        return f"[{name!s}]({url!s})"
 
-    def send_test_message(self, user: User = None) -> Tuple[str, bool]:
+    def send_test_message(self, user: User = None) -> tuple[str, bool]:
         """Sends a test notification to this webhook and returns send report"""
         try:
             user_text = f" sent by **{user}**" if user else ""
@@ -278,7 +276,6 @@ class DiscordWebhook(models.Model):
         return __title__
 
 
-# pylint: disable=too-many-locals
 class Timer(models.Model):
     """A structure timer"""
 
@@ -316,7 +313,7 @@ class Timer(models.Model):
         PRELIMINARY = "PL", _("Preliminary")  # special timer with no date
 
         @classmethod
-        def choices_for_notification_rules(cls) -> List["Timer.Type"]:
+        def choices_for_notification_rules(cls) -> list["Timer.Type"]:
             """Subset of choices suitable for creating notification rules."""
             return [choice for choice in cls.choices if choice[0] != cls.PRELIMINARY]
 
@@ -345,7 +342,7 @@ class Timer(models.Model):
         WH_SPACE = "WS", _("wh space")
 
         @classmethod
-        def from_eve_solar_system(cls, eve_solar_system: Optional[EveSolarSystem]):
+        def from_eve_solar_system(cls, eve_solar_system: EveSolarSystem | None):
             """Determine the space type of a solar system and return it."""
             if not eve_solar_system:
                 return cls.UNDEFINED
@@ -366,7 +363,7 @@ class Timer(models.Model):
         null=True,
         help_text="Date when this timer happens",
     )
-    details_image_url = models.CharField(
+    details_image_url = models.CharField(  # noqa: DJ001
         max_length=1024,
         default=None,
         blank=True,
@@ -445,7 +442,7 @@ class Timer(models.Model):
     objective = models.CharField(
         max_length=2, choices=Objective.choices, default=Objective.UNDEFINED
     )
-    owner_name = models.CharField(
+    owner_name = models.CharField(  # noqa: DJ001
         max_length=254,
         default=None,
         blank=True,
@@ -479,6 +476,7 @@ class Timer(models.Model):
     objects = TimerManager()
 
     def __init__(self, *args, **kwargs):
+        """Remember original values to detect changes on save."""
         super().__init__(*args, **kwargs)
         self._original_eve_solar_system_id = self.eve_solar_system_id
         self._original_date = self.date
@@ -534,11 +532,7 @@ class Timer(models.Model):
             self.Type.MOONMINING: "success",
             self.Type.THEFT: "warning",
         }
-        if self.timer_type in label_types_map:
-            label_type = label_types_map[self.timer_type]
-        else:
-            label_type = "secondary"
-        return label_type
+        return label_types_map.get(self.timer_type, "secondary")
 
     def label_type_for_objective(self) -> str:
         """returns the Boostrap label type for objective"""
@@ -548,11 +542,7 @@ class Timer(models.Model):
             self.Objective.NEUTRAL: "info",
             self.Objective.UNDEFINED: "secondary",
         }
-        if self.objective in label_types_map:
-            label_type = label_types_map[self.objective]
-        else:
-            label_type = "secondary"
-        return label_type
+        return label_types_map.get(self.objective, "secondary")
 
     def schedule_notification(self, notification_rule: "NotificationRule"):
         """Schedule a notification for this timer."""
@@ -578,8 +568,8 @@ class Timer(models.Model):
             scheduled_notification.notification_rule.pk,
         )
 
-    def send_notification(
-        self, webhook: DiscordWebhook, content: Optional[str] = None
+    def send_notification(  # noqa: PLR0914
+        self, webhook: DiscordWebhook, content: str | None = None
     ) -> None:
         """Send notification related to this timer to a webhook."""
         structure_type_name = self.structure_type.name
@@ -640,7 +630,7 @@ class Timer(models.Model):
 
 @receiver(post_save, sender=Timer)
 def handle_timer_save(
-    sender,  # pylint: disable=unused-argument
+    sender,  # noqa: ARG001
     instance: Timer,
     created: bool,
     **kwargs,
@@ -764,8 +754,7 @@ class NotificationRule(models.Model):
         max_length=get_max_length(Timer.Type.choices_for_notification_rules(), None),
         blank=True,
         help_text=(
-            "Timer must have one of the given timer types "
-            "or leave blank to match any."
+            "Timer must have one of the given timer types or leave blank to match any."
         ),
     )
     exclude_timer_types = MultiSelectField(
@@ -779,8 +768,7 @@ class NotificationRule(models.Model):
         max_length=get_max_length(Timer.Objective.choices, None),
         blank=True,
         help_text=(
-            "Timer must have one of the given objectives "
-            "or leave blank to match any."
+            "Timer must have one of the given objectives or leave blank to match any."
         ),
     )
     exclude_objectives = MultiSelectField(
@@ -895,8 +883,7 @@ class NotificationRule(models.Model):
         """prepends ping text to given text and returns it as new text string"""
         return f"{self.ping_type_text} {text}" if self.ping_type_text else text
 
-    # pylint: disable=too-many-branches
-    def is_matching_timer(self, timer: "Timer") -> bool:
+    def is_matching_timer(self, timer: "Timer") -> bool:  # noqa: PLR0912
         """returns True if notification rule is matching the given timer, else False"""
         if timer.date is None:
             return False
@@ -966,7 +953,7 @@ class NotificationRule(models.Model):
 
 @receiver(post_save, sender=NotificationRule)
 def handle_rule_save(
-    sender,  # pylint: disable=unused-argument
+    sender,  # noqa: ARG001
     instance: NotificationRule,
     **kwargs,
 ):
@@ -983,7 +970,7 @@ def handle_rule_save(
         instance.scheduled_notifications.all().delete()
 
 
-class ScheduledNotification(models.Model):
+class ScheduledNotification(models.Model):  # noqa: DJ008
     """A scheduled notification task"""
 
     timer = models.ForeignKey(
@@ -1029,6 +1016,7 @@ class StagingSystem(models.Model):
     is_main = models.BooleanField(default=False)
 
     def __init__(self, *args, **kwargs):
+        """Remember the original solar system to detect changes on save."""
         super().__init__(*args, **kwargs)
         self._original_eve_solar_system_id = self.eve_solar_system_id
 
@@ -1038,7 +1026,7 @@ class StagingSystem(models.Model):
 
 @receiver(post_save, sender=StagingSystem)
 def handle_staging_system_save(
-    sender,  # pylint: disable=unused-argument
+    sender,  # noqa: ARG001
     instance: StagingSystem,
     created: bool,
     **kwargs,

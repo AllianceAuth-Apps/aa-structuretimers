@@ -1,7 +1,5 @@
 """Managers."""
 
-# pylint: disable=missing-class-docstring
-
 from datetime import timedelta
 
 from django.contrib.auth.models import User
@@ -12,20 +10,22 @@ from .app_settings import STRUCTURETIMERS_TIMERS_OBSOLETE_AFTER_DAYS
 
 
 class NotificationRuleQuerySet(models.QuerySet):
+    """Queryset for notification rules."""
+
     def conforms_with_timer(self, timer: object) -> models.QuerySet:
         """Return new queryset based on current queryset,
         which only contains notification rules that conforms with the given timer.
         """
-        matching_rule_pks = []
-        for notification_rule in self:
-            if notification_rule.is_matching_timer(timer):
-                matching_rule_pks.append(notification_rule.pk)
-
+        matching_rule_pks = [
+            notification_rule.pk
+            for notification_rule in self
+            if notification_rule.is_matching_timer(timer)
+        ]
         return self.filter(pk__in=matching_rule_pks)
 
 
 class NotificationRuleManagerBase(models.Manager):
-    pass
+    """Base manager for notification rules."""
 
 
 NotificationRuleManager = NotificationRuleManagerBase.from_queryset(
@@ -34,6 +34,8 @@ NotificationRuleManager = NotificationRuleManagerBase.from_queryset(
 
 
 class TimerQuerySet(models.QuerySet):
+    """Queryset for timers."""
+
     def select_related_for_matching(self) -> models.QuerySet:
         """Apply select related for matching."""
         return self.select_related(
@@ -97,6 +99,8 @@ class TimerQuerySet(models.QuerySet):
 
 
 class TimerManagerBase(models.Manager):
+    """Base manager for timers."""
+
     def delete_obsolete(self) -> int:
         """delete all timers that are considered obsolete"""
         if STRUCTURETIMERS_TIMERS_OBSOLETE_AFTER_DAYS:
@@ -115,6 +119,8 @@ TimerManager = TimerManagerBase.from_queryset(TimerQuerySet)
 
 
 class DistancesFromStagingManager(models.Manager):
+    """Manager for distances from staging systems."""
+
     def calc_timer_for_staging_system(
         self,
         timer: models.Model,

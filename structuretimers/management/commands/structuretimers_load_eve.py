@@ -1,3 +1,5 @@
+"""Command for preloading EVE types from ESI."""
+
 from django.core.management import call_command
 from django.core.management.base import BaseCommand
 
@@ -10,9 +12,11 @@ logger = get_extension_logger(__name__)
 
 
 class Command(BaseCommand):
+    """Preload data required for this app from ESI."""
+
     help = "Preloads data required for this app from ESI"
 
-    def handle(self, *args, **options):
+    def handle(self, *args, **options):  # noqa: D102
         call_command(
             "eveuniverse_load_types",
             __title__,

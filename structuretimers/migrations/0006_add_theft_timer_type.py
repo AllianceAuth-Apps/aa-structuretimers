@@ -6,7 +6,6 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
         ("structuretimers", "0005_alter_notificationrule_exclude_space_types_and_more"),
     ]

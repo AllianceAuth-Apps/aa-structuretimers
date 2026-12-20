@@ -136,25 +136,25 @@ class TestNotificationRule_IsMatchingTimer(NoSocketsTestCase):
         self.assertFalse(rule.is_matching_timer(no_match))
 
     def test_should_match_require_alliance(self):
-        all = EveAllianceInfoFactory()
+        alliance = EveAllianceInfoFactory()
         rule: NotificationRule = NotificationRuleFactory()
-        rule.require_alliances.add(all)
+        rule.require_alliances.add(alliance)
 
-        match: Timer = TimerFactory(eve_alliance=all)
+        match: Timer = TimerFactory(eve_alliance=alliance)
         self.assertTrue(rule.is_matching_timer(match))
 
         no_match: Timer = TimerFactory()
         self.assertFalse(rule.is_matching_timer(no_match))
 
     def test_should_match_exclude_alliance(self):
-        all = EveAllianceInfoFactory()
+        alliance = EveAllianceInfoFactory()
         rule: NotificationRule = NotificationRuleFactory()
-        rule.exclude_alliances.add(all)
+        rule.exclude_alliances.add(alliance)
 
         match: Timer = TimerFactory()
         self.assertTrue(rule.is_matching_timer(match))
 
-        no_match: Timer = TimerFactory(eve_alliance=all)
+        no_match: Timer = TimerFactory(eve_alliance=alliance)
         self.assertFalse(rule.is_matching_timer(no_match))
 
     def test_should_match_require_visibility(self):

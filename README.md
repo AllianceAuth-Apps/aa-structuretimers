@@ -92,13 +92,13 @@ Configure your Auth settings (`local.py`) as follows:
 - Add the following lines to your settings file:
 
 ```python
-CELERYBEAT_SCHEDULE['structuretimers_housekeeping'] = {
-    'task': 'structuretimers.tasks.housekeeping',
-    'schedule': 10800,  # 3 hours
+CELERYBEAT_SCHEDULE["structuretimers_housekeeping"] = {
+    "task": "structuretimers.tasks.housekeeping",
+    "schedule": 10800,  # 3 hours
 }
-CELERYBEAT_SCHEDULE['structuretimers_dispatch_scheduled_notifications'] = {
-    'task': 'structuretimers.tasks.dispatch_scheduled_notifications',
-    'schedule': 60,
+CELERYBEAT_SCHEDULE["structuretimers_dispatch_scheduled_notifications"] = {
+    "task": "structuretimers.tasks.dispatch_scheduled_notifications",
+    "schedule": 60,
 }
 ```
 

@@ -1,7 +1,5 @@
 """Global constants."""
 
-# pylint: disable=missing-class-docstring
-
 from enum import IntEnum
 
 

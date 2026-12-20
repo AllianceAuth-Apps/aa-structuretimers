@@ -1,6 +1,5 @@
 import datetime as dt
 from http import HTTPStatus
-from typing import Optional, Set
 from unittest.mock import Mock, patch
 
 from django.contrib.auth.models import User
@@ -167,16 +166,14 @@ class TestTimerList_SelectedStagingSystem(NoSocketsTestCase):
         self.assertIsNone(response.context_data["selected_staging_system"])
 
 
-def json_response_pks(response: HttpResponse) -> Set[int]:
+def json_response_pks(response: HttpResponse) -> set[int]:
     return set(json_response_to_dict(response).keys())
 
 
 class TestTimerListData(NoSocketsTestCase):
     view_name = "structuretimers:timer_list_data"
 
-    def _get_timer_list_data(
-        self, tab_name: str = "current", user: Optional[User] = None
-    ):
+    def _get_timer_list_data(self, tab_name: str = "current", user: User | None = None):
         if not user:
             user = self.user_1
         self.client.force_login(user)
@@ -185,7 +182,7 @@ class TestTimerListData(NoSocketsTestCase):
         )
 
     def _get_timer_list_data_ids(
-        self, tab_name: str = "current", user: Optional[User] = None
+        self, tab_name: str = "current", user: User | None = None
     ) -> set:
         response = self._get_timer_list_data(tab_name, user)
         self.assertEqual(response.status_code, HTTPStatus.OK)
