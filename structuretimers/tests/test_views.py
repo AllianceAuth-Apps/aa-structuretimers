@@ -3,7 +3,9 @@ from http import HTTPStatus
 from unittest.mock import Mock, patch
 
 from django.contrib.auth.models import User
+from django.db import connection
 from django.http import HttpResponse
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils.timezone import now
 
@@ -230,6 +232,28 @@ class TestTimerListData(NoSocketsTestCase):
 
         # then
         self.assertSetEqual(json_response_pks(response), {timer.id})
+
+    def test_should_not_need_more_queries_for_more_timers(self):
+        # given
+        staging_system = StagingSystemFactory()
+        url = reverse(self.view_name, args=["current"])
+        data = {"staging": staging_system.pk}
+        self.client.force_login(UserWithAccessFactory())
+        DistancesFromStagingFactory(timer=TimerFactory(), staging_system=staging_system)
+        with CaptureQueriesContext(connection) as queries_one_timer:
+            self.client.get(url, data=data)
+        for _ in range(3):
+            DistancesFromStagingFactory(
+                timer=TimerFactory(), staging_system=staging_system
+            )
+
+        # when
+        with CaptureQueriesContext(connection) as queries_many_timers:
+            response = self.client.get(url, data=data)
+
+        # then
+        self.assertEqual(len(json_response_pks(response)), 4)
+        self.assertEqual(len(queries_many_timers), len(queries_one_timer))
 
     def test_should_return_timers_without_solar_system(self):
         # given

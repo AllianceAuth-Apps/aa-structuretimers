@@ -123,6 +123,7 @@ class TimerListDataView(
     def get_data(self, context):  # noqa: ARG002
         data = []
         timers: Iterable[Timer] = self.object_list
+        distances_map = self._fetch_distances_map()
         for timer in timers:
             solar_system = timer.eve_solar_system
             system_name = solar_system.name if solar_system else ""
@@ -130,7 +131,7 @@ class TimerListDataView(
                 solar_system.eve_constellation.eve_region.name if solar_system else ""
             )
             location = self._calc_location_for_timer(timer, system_name, region_name)
-            distances, distance_text = self._calc_distance_for_timer(timer)
+            distances = distances_map.get(timer.id)
             structure = self._calc_structure_for_timer(timer)
             is_restricted, objective = self._calc_objective(timer)
             owner_name, name = self._calc_owner_name(timer)
@@ -147,7 +148,7 @@ class TimerListDataView(
                     "owner": objective,
                     # "creator": creator,
                     "distance": {
-                        "display": distance_text,
+                        "display": self._calc_distance_text(distances),
                         "sort": distances_light_years,
                     },
                     "distance_light_years": distances_light_years,
@@ -249,33 +250,31 @@ class TimerListDataView(
             location += format_html("<br>{}", region_name)
         return location
 
-    def _calc_distance_for_timer(self, timer: Timer):
+    def _fetch_distances_map(self) -> dict[int, DistancesFromStaging]:
+        """Return distances from the selected staging system by timer ID."""
         staging_system_pk = self.request.GET.get("staging")
-        if staging_system_pk:
-            distances_map = {
-                obj.timer_id: obj
-                for obj in DistancesFromStaging.objects.filter(
-                    staging_system__pk=staging_system_pk
-                ).all()
-            }
-        else:
-            distances_map = {}
-        try:
-            distances = distances_map[timer.id]
-        except KeyError:
-            distance_text = "?"
-            distances = None
-        else:
-            light_years_text = (
-                f"{math.ceil(distances.light_years * 10) / 10} ly"
-                if distances.light_years is not None
-                else "N/A"
+        if not staging_system_pk:
+            return {}
+        return {
+            obj.timer_id: obj
+            for obj in DistancesFromStaging.objects.filter(
+                staging_system__pk=staging_system_pk
             )
-            jumps_text = (
-                f"{distances.jumps} jumps" if distances.jumps is not None else "N/A"
-            )
-            distance_text = format_html("{}<br>{}", light_years_text, jumps_text)
-        return distances, distance_text
+        }
+
+    @staticmethod
+    def _calc_distance_text(distances: DistancesFromStaging | None) -> str:
+        if not distances:
+            return "?"
+        light_years_text = (
+            f"{math.ceil(distances.light_years * 10) / 10} ly"
+            if distances.light_years is not None
+            else "N/A"
+        )
+        jumps_text = (
+            f"{distances.jumps} jumps" if distances.jumps is not None else "N/A"
+        )
+        return format_html("{}<br>{}", light_years_text, jumps_text)
 
     def _get_data_actions(self, timer: Timer):
         actions = ""
