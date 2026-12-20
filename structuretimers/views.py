@@ -124,7 +124,12 @@ class TimerListDataView(
         data = []
         timers: Iterable[Timer] = self.object_list
         for timer in timers:
-            location = self._calc_location_for_timer(timer)
+            solar_system = timer.eve_solar_system
+            system_name = solar_system.name if solar_system else ""
+            region_name = (
+                solar_system.eve_constellation.eve_region.name if solar_system else ""
+            )
+            location = self._calc_location_for_timer(timer, system_name, region_name)
             distances, distance_text = self._calc_distance_for_timer(timer)
             structure = self._calc_structure_for_timer(timer)
             is_restricted, objective = self._calc_objective(timer)
@@ -150,8 +155,8 @@ class TimerListDataView(
                     "actions": self._get_data_actions(timer),
                     "timer_type_name": timer.get_timer_type_display(),
                     "objective_name": timer.get_objective_display(),
-                    "system_name": timer.eve_solar_system.name,
-                    "region_name": timer.eve_solar_system.eve_constellation.eve_region.name,
+                    "system_name": system_name,
+                    "region_name": region_name,
                     "structure_type_name": timer.structure_type.name,
                     "owner_name": owner_name,
                     "visibility": visibility,
@@ -232,17 +237,16 @@ class TimerListDataView(
         return render_to_string("structuretimers/partials/structure_box.html", context)
 
     @staticmethod
-    def _calc_location_for_timer(timer: Timer):
-        location = link_html(
-            dotlan.solar_system_url(timer.eve_solar_system.name),
-            timer.eve_solar_system.name,
-        )
+    def _calc_location_for_timer(timer: Timer, system_name: str, region_name: str):
+        if system_name:
+            location = link_html(dotlan.solar_system_url(system_name), system_name)
+        else:
+            location = format_html("{}", "(unknown)")
         if timer.location_details:
             location += format_html("<br><em>{}</em>", timer.location_details)
 
-        location += format_html(
-            "<br>{}", timer.eve_solar_system.eve_constellation.eve_region.name
-        )
+        if region_name:
+            location += format_html("<br>{}", region_name)
         return location
 
     def _calc_distance_for_timer(self, timer: Timer):

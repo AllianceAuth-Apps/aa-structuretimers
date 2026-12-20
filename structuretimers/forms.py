@@ -129,12 +129,13 @@ class TimerForm(forms.ModelForm):
         super().__init__(*args, **kwargs)
 
         if my_instance:
-            self.fields["eve_solar_system_2"].widget.choices = [
-                (
-                    str(my_instance.eve_solar_system_id),
-                    my_instance.eve_solar_system.name,
-                )
-            ]
+            if my_instance.eve_solar_system:
+                self.fields["eve_solar_system_2"].widget.choices = [
+                    (
+                        str(my_instance.eve_solar_system_id),
+                        my_instance.eve_solar_system.name,
+                    )
+                ]
             self.fields["structure_type_2"].widget.choices = [
                 (str(my_instance.structure_type_id), my_instance.structure_type.name)
             ]

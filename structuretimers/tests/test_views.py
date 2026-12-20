@@ -231,6 +231,23 @@ class TestTimerListData(NoSocketsTestCase):
         # then
         self.assertSetEqual(json_response_pks(response), {timer.id})
 
+    def test_should_return_timers_without_solar_system(self):
+        # given
+        timer_1 = TimerFactory(eve_solar_system=None, location_details="Near the star")
+        timer_2 = TimerFactory()
+        self.client.force_login(UserWithAccessFactory())
+
+        # when
+        response = self.client.get(reverse(self.view_name, args=["current"]))
+
+        # then
+        self.assertEqual(response.status_code, HTTPStatus.OK)
+        self.assertSetEqual(json_response_pks(response), {timer_1.id, timer_2.id})
+        obj = json_response_to_dict(response)[timer_1.id]
+        self.assertEqual(obj["location"], "(unknown)<br><em>Near the star</em>")
+        self.assertEqual(obj["system_name"], "")
+        self.assertEqual(obj["region_name"], "")
+
     def test_should_not_give_access_without_basic_permission(self):
         # given
         TimerFactory()
@@ -455,6 +472,18 @@ class TestEditRemoveTimerView(NoSocketsTestCase):
             "structure_name": "Hacked Name",
         }
 
+    def test_should_show_edit_form_for_timer_without_solar_system(self):
+        # given
+        timer = TimerFactory(structure_name="Alpha", eve_solar_system=None)
+        self.client.force_login(UserWithManageFactory())
+
+        # when
+        response = self.client.get(reverse("structuretimers:edit", args=[timer.pk]))
+
+        # then
+        self.assertEqual(response.status_code, HTTPStatus.OK)
+        self.assertContains(response, "Alpha")
+
     def test_should_not_allow_unauthorized_user_to_delete_timer(self):
         # given
         timer = TimerFactory()
@@ -568,6 +597,18 @@ class TestCopyTimerView(NoSocketsTestCase):
     def test_should_show_copy_form_for_visible_timer(self):
         # given
         timer = TimerFactory(structure_name="Alpha")
+        self.client.force_login(UserWithCreateFactory())
+
+        # when
+        response = self.client.get(reverse(self.view_name, args=[timer.pk]))
+
+        # then
+        self.assertEqual(response.status_code, HTTPStatus.OK)
+        self.assertContains(response, "Alpha")
+
+    def test_should_show_copy_form_for_timer_without_solar_system(self):
+        # given
+        timer = TimerFactory(structure_name="Alpha", eve_solar_system=None)
         self.client.force_login(UserWithCreateFactory())
 
         # when
