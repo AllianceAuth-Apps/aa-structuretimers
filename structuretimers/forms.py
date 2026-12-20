@@ -122,12 +122,9 @@ class TimerForm(forms.ModelForm):
     def __init__(self, *args, **kwargs):
         """Accept the current user and preload the select2 choices when editing."""
         self.user = kwargs.pop("user", None)
-        if "instance" in kwargs and kwargs["instance"] is not None:
-            my_instance = kwargs["instance"]
-            self.is_new = False
-        else:
-            my_instance = None
-            self.is_new = True
+        my_instance = kwargs.get("instance")
+        # a copied timer comes as an unsaved instance
+        self.is_new = my_instance is None or my_instance.pk is None
 
         super().__init__(*args, **kwargs)
 
