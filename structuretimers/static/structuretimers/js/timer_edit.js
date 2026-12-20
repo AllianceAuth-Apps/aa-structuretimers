@@ -1,10 +1,17 @@
+/* Return true when the page has a dark background.
+Not all dark AA themes set data-bs-theme, so we check the actual color. */
+function isDarkTheme() {
+    const rgb = getComputedStyle(document.body).backgroundColor.match(/[\d.]+/g);
+    const [red, green, blue] = rgb.map(Number);
+    return 0.299 * red + 0.587 * green + 0.114 * blue < 128;
+}
+
 $(document).ready(function () {
     const elem = document.getElementById('dataExport');
     const select2SolarSystemsUrl = elem.getAttribute('data-select2SolarSystemsUrl');
     const select2StructureTypesUrl = elem.getAttribute('data-select2StructureTypesUrl');
     const myTheme = "bootstrap";
-    const isNightMode = JSON.parse(document.getElementById('night-mode-data').textContent);
-    const datetimepickerTheme = isNightMode ? 'dark' : 'default';
+    const datetimepickerTheme = isDarkTheme() ? 'dark' : 'default';
     let languageCode = JSON.parse(document.getElementById('language-code-data').textContent);
 
     // mapping of language codes from Django to datetimepicker widget

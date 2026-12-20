@@ -6,7 +6,7 @@
 {% block content %}
     <div class="row">
         <div class="col col-lg-8">
-            <div class="card card-default">
+            <div class="card">
                 <div class="card-body">
                     {% if form.errors %}
                         <p class="text-danger">
@@ -38,7 +38,6 @@
         data-select2StructureTypesUrl="{% url 'structuretimers:select2_structure_types' %}">
     </div>
 
-    {{ NIGHT_MODE|json_script:"night-mode-data" }}
     {{ LANGUAGE_CODE|json_script:"language-code-data" }}
 {% endblock content %}
 
