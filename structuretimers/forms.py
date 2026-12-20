@@ -308,7 +308,8 @@ class TimerForm(forms.ModelForm):
             future_time = dt.timedelta(
                 days=days_left, hours=hours_left, minutes=minutes_left
             )
-            current_time = now()
+            # The edit form has no seconds, so they would change the date on first edit
+            current_time = now().replace(second=0, microsecond=0)
             date = current_time + future_time
             logger.debug(
                 "Determined timer eve time is %s - current time %s, adding %s",

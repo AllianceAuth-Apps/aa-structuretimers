@@ -1,3 +1,4 @@
+import datetime as dt
 from unittest.mock import Mock, patch
 
 from requests.exceptions import ConnectionError as NewConnectionError
@@ -340,6 +341,20 @@ class TestTimerFormSave(NoSocketsTestCase):
         timer = Timer.objects.first()
         self.assertEqual(timer.timer_type, Timer.Type.ARMOR)
         self.assertIsNotNone(timer.date)
+
+    def test_should_save_date_without_seconds_when_created_with_time_left(self):
+        # given
+        form_data = create_form_data(hours_left=1)
+        form = TimerForm(user=self.user, data=form_data)
+        current_time = dt.datetime(2026, 12, 20, 8, 47, 45, 611, tzinfo=dt.timezone.utc)
+        # when
+        with patch(FORMS_PATH + ".now", return_value=current_time):
+            form.save()
+        # then
+        timer = Timer.objects.first()
+        self.assertEqual(
+            timer.date, dt.datetime(2026, 12, 20, 9, 47, tzinfo=dt.timezone.utc)
+        )
 
     def test_should_create_new_preliminary_timer(self):
         # given

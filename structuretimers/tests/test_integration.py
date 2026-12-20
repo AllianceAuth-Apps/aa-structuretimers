@@ -68,7 +68,8 @@ class TestCreateNewTimer(NoSocketsTestCase):
         self.assertEqual(obj.structure_type, structure_type)
         self.assertEqual(obj.timer_type, Timer.Type.ANCHORING)
         timer_date = now() + timedelta(days=1, hours=2, minutes=3)
-        self.assertAlmostEqual(obj.date, timer_date, delta=timedelta(seconds=10))
+        # dates are saved without seconds
+        self.assertAlmostEqual(obj.date, timer_date, delta=timedelta(seconds=70))
 
     def test_user_without_permission_can_not_add_timer(self):
         # given
