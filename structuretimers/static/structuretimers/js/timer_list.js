@@ -50,6 +50,15 @@ function localTimeOutputHtml(date) {
     return moment(date).format("ddd @ LT") + "<br>" + dateToCountdownStr(date);
 }
 
+/* mark the table row of a passed or important timer */
+function markTimerRow(row, data) {
+    if (data["is_passed"]) {
+        row.classList.add("timer-passed");
+    } else if (data["is_important"]) {
+        row.classList.add("timer-important");
+    }
+}
+
 function createVisibleColumDef(idxStart) {
     return {
         visible: false,
@@ -285,6 +294,7 @@ $(document).ready(function () {
         paging: dataTablesPaging,
         pageLength: dataTablesPageLength,
         columnDefs: [createVisibleColumDef(7)],
+        createdRow: markTimerRow,
         filterDropDown: createFilterDropDown(
             7,
             hasPermOPSEC,
@@ -320,13 +330,7 @@ $(document).ready(function () {
             titleOwner
         ),
         columnDefs: columnDefs,
-        createdRow: function (row, data, dataIndex) {
-            if (data["is_passed"]) {
-                $(row).addClass("active");
-            } else if (data["is_important"]) {
-                $(row).addClass("warning");
-            }
-        },
+        createdRow: markTimerRow,
     });
 
     function updateTimers() {
