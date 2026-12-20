@@ -1,3 +1,5 @@
+const MS_PER_MINUTE = 60 * 1000;
+
 /* return duration as countdown string */
 function durationToCountdownStr(duration) {
     let out = "";
@@ -5,40 +7,33 @@ function durationToCountdownStr(duration) {
         out += duration.years() + "y ";
     }
     if (duration.months()) {
-        out += duration.months() + "m ";
+        out += duration.months() + "mo ";
     }
     if (duration.days()) {
         out += duration.days() + "d ";
     }
-    return (
-        out +
-        duration.hours() +
-        "h " +
-        duration.minutes() +
-        "m " +
-        duration.seconds() +
-        "s"
-    );
+    return out + duration.hours() + "h " + duration.minutes() + "m";
 }
 
-/* eve clock and timer countdown feature */
+/* eve clock and timer countdown feature.
+The clock is only written when its text changes. */
 function updateClock() {
-    document.getElementById("current-time").innerHTML = moment()
-        .utc()
-        .format("HH:mm");
+    const clock = document.getElementById("current-time");
+    const text = moment().utc().format("HH:mm");
+    if (clock.innerHTML !== text) {
+        clock.innerHTML = text;
+    }
 }
 
-/* return countdown to given date as string */
+/* return countdown to given date as string.
+Minutes are rounded up, so the countdown never shows 0m before it elapses. */
 function dateToCountdownStr(date) {
-    let duration = moment.duration(
-        moment(date).utc() - moment(),
-        "milliseconds"
-    );
-    if (duration > 0) {
-        return durationToCountdownStr(duration);
-    } else {
+    const remainingMs = moment(date).utc() - moment();
+    if (remainingMs <= 0) {
         return "ELAPSED";
     }
+    const roundedMs = Math.ceil(remainingMs / MS_PER_MINUTE) * MS_PER_MINUTE;
+    return durationToCountdownStr(moment.duration(roundedMs, "milliseconds"));
 }
 
 /* return local time and countdown string to given date as HTML*/
@@ -158,15 +153,25 @@ function handleTimerDetailsModal(getTimerDataUrl) {
 
 const LOCAL_TIME_COLUMN_IDX = 1;
 
+/* last countdown shown for the data of a row */
+const shownCountdowns = new WeakMap();
+
 /* redraw the countdowns of all timers in the table, which have not passed.
 Only the countdown cell is updated, because rebuilding a whole row
-makes the browser reload its images every second. */
+makes the browser reload its images.
+A cell is only written when its countdown changes, which is once a minute. */
 function updateTimers(table) {
     table.rows().every(function () {
         const d = this.data();
-        if (!d["is_passed"]) {
-            table.cell(this.index(), LOCAL_TIME_COLUMN_IDX).data(d["date"]);
+        if (d["is_passed"]) {
+            return;
         }
+        const countdown = dateToCountdownStr(d["date"]);
+        if (shownCountdowns.get(d) === countdown) {
+            return;
+        }
+        shownCountdowns.set(d, countdown);
+        table.cell(this.index(), LOCAL_TIME_COLUMN_IDX).data(d["date"]);
     });
 }
 
@@ -355,6 +360,7 @@ $(document).ready(function () {
         updateTimers(table_current);
     }
 
-    // Start timed updates
+    /* check every second, so an elapsed timer shows right away,
+    also after the computer wakes up from sleep */
     setInterval(timedUpdate, 1000);
 });

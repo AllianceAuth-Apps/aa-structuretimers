@@ -170,19 +170,24 @@ function loadTimerListJs(elements = {}) {
 describe("durationToCountdownStr", () => {
     const cases = [
         {
-            name: "hours, minutes and seconds",
-            duration: { hours: 1, minutes: 2, seconds: 3 },
-            want: "1h 2m 3s",
+            name: "hours and minutes",
+            duration: { hours: 1, minutes: 2 },
+            want: "1h 2m",
         },
         {
-            name: "zero hours and minutes",
-            duration: { seconds: 5 },
-            want: "0h 0m 5s",
+            name: "zero hours",
+            duration: { minutes: 5 },
+            want: "0h 5m",
         },
         {
             name: "days",
-            duration: { days: 4, hours: 1, minutes: 2, seconds: 3 },
-            want: "4d 1h 2m 3s",
+            duration: { days: 4, hours: 1, minutes: 2 },
+            want: "4d 1h 2m",
+        },
+        {
+            name: "no seconds",
+            duration: { hours: 1, minutes: 2, seconds: 3 },
+            want: "1h 2m",
         },
         {
             name: "all units",
@@ -194,7 +199,7 @@ describe("durationToCountdownStr", () => {
                 minutes: 5,
                 seconds: 6,
             },
-            want: "1y 2m 3d 4h 5m 6s",
+            want: "1y 2mo 3d 4h 5m",
         },
     ];
     for (const { name, duration, want } of cases) {
@@ -210,14 +215,38 @@ describe("durationToCountdownStr", () => {
 });
 
 describe("dateToCountdownStr", () => {
-    test("should show the countdown to a future date", () => {
-        // given
-        const ctx = loadTimerListJs();
-        // when
-        const result = ctx.dateToCountdownStr("2026-12-21T12:32:03Z");
-        // then
-        assert.equal(result, "1d 2h 2m 3s");
-    });
+    const cases = [
+        {
+            name: "full minutes",
+            date: "2026-12-21T12:32:00Z",
+            want: "1d 2h 2m",
+        },
+        {
+            name: "minutes and seconds",
+            date: "2026-12-20T10:34:59Z",
+            want: "0h 5m",
+        },
+        {
+            name: "seconds only",
+            date: "2026-12-20T10:30:01Z",
+            want: "0h 1m",
+        },
+        {
+            name: "one minute",
+            date: "2026-12-20T10:31:00Z",
+            want: "0h 1m",
+        },
+    ];
+    for (const { name, date, want } of cases) {
+        test(`should round up the countdown for ${name} left`, () => {
+            // given
+            const ctx = loadTimerListJs();
+            // when
+            const result = ctx.dateToCountdownStr(date);
+            // then
+            assert.equal(result, want);
+        });
+    }
 
     test("should show elapsed for the current time", () => {
         // given
@@ -247,7 +276,7 @@ describe("localTimeOutputHtml", () => {
         // then
         assert.equal(
             result,
-            "2026-12-20T11:30:00.000Z as ddd @ LT<br>1h 0m 0s"
+            "2026-12-20T11:30:00.000Z as ddd @ LT<br>1h 0m"
         );
     });
 });
@@ -261,6 +290,24 @@ describe("updateClock", () => {
         ctx.updateClock();
         // then
         assert.equal(clock.innerHTML, "2026-12-20T10:30:00.000Z as HH:mm");
+    });
+
+    test("should not write the clock when its text is unchanged", () => {
+        // given
+        const writes = [];
+        const clock = {
+            get innerHTML() {
+                return "2026-12-20T10:30:00.000Z as HH:mm";
+            },
+            set innerHTML(value) {
+                writes.push(value);
+            },
+        };
+        const ctx = loadTimerListJs({ "current-time": clock });
+        // when
+        ctx.updateClock();
+        // then
+        assert.deepEqual(writes, []);
     });
 });
 
@@ -374,6 +421,34 @@ describe("updateTimers", () => {
         // then
         assert.deepEqual(table.updatedCells, [[1, 1, "2026-12-21T10:00:00Z"]]);
         assert.deepEqual(table.updatedRows, []); // rebuilding rows reloads icons
+    });
+
+    test("should not update a countdown which is unchanged", () => {
+        // given
+        const ctx = loadTimerListJs();
+        const current = { date: "2026-12-21T10:00:00Z", is_passed: false };
+        const table = new FakeTableApi([current]);
+        ctx.updateTimers(table);
+        table.updatedCells = [];
+        ctx.moment = fakeMoment("2026-12-20T10:30:59Z");
+        // when
+        ctx.updateTimers(table);
+        // then
+        assert.deepEqual(table.updatedCells, []);
+    });
+
+    test("should update a countdown which has changed", () => {
+        // given
+        const ctx = loadTimerListJs();
+        const current = { date: "2026-12-20T10:30:30Z", is_passed: false };
+        const table = new FakeTableApi([current]);
+        ctx.updateTimers(table);
+        table.updatedCells = [];
+        ctx.moment = fakeMoment("2026-12-20T10:30:31Z"); // timer has elapsed
+        // when
+        ctx.updateTimers(table);
+        // then
+        assert.deepEqual(table.updatedCells, [[0, 1, "2026-12-20T10:30:30Z"]]);
     });
 });
 
