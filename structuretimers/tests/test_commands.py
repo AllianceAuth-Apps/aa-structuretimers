@@ -177,6 +177,23 @@ class TestMigrateTimers(NoSocketsTestCase):
 
         self.assertFalse(Timer.objects.all().exists())
 
+    def test_should_migrate_timers_with_unknown_timer_type(self):
+        # given
+        AuthTimerFactory(
+            timer_type="Invalid",
+            user=self.user,
+        )
+
+        # when
+        call_command("structuretimers_migrate_timers", stdout=self.out)
+
+        # then
+        new_timer = Timer.objects.get()
+        self.assertEqual(new_timer.timer_type, Timer.Type.NONE)
+        self.assertIn(
+            "Unrecognized type for timer: Invalid in Amamake", self.out.getvalue()
+        )
+
     def test_should_not_create_duplicates(self):
         # given
         AuthTimerFactory()
