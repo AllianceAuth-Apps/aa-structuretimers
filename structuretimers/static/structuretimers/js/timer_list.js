@@ -1,3 +1,5 @@
+const MS_PER_MINUTE = 60 * 1000;
+
 /* return duration as countdown string */
 function durationToCountdownStr(duration) {
     let out = "";
@@ -5,49 +7,47 @@ function durationToCountdownStr(duration) {
         out += duration.years() + "y ";
     }
     if (duration.months()) {
-        out += duration.months() + "m ";
+        out += duration.months() + "mo ";
     }
     if (duration.days()) {
         out += duration.days() + "d ";
     }
-    return (
-        out +
-        duration.hours() +
-        "h " +
-        duration.minutes() +
-        "m " +
-        duration.seconds() +
-        "s"
-    );
+    return out + duration.hours() + "h " + duration.minutes() + "m";
 }
 
-function getCurrentEveTimeString() {
-    return moment().utc().format("dddd LL HH:mm:ss");
-}
-
-/* eve clock and timer countdown feature */
+/* eve clock and timer countdown feature.
+The clock is only written when its text changes. */
 function updateClock() {
-    document.getElementById("current-time").innerHTML = moment()
-        .utc()
-        .format("HH:mm");
+    const clock = document.getElementById("current-time");
+    const text = moment().utc().format("HH:mm");
+    if (clock.innerHTML !== text) {
+        clock.innerHTML = text;
+    }
 }
 
-/* return countdown to given date as string */
+/* return countdown to given date as string.
+Minutes are rounded up, so the countdown never shows 0m before it elapses. */
 function dateToCountdownStr(date) {
-    let duration = moment.duration(
-        moment(date).utc() - moment(),
-        "milliseconds"
-    );
-    if (duration > 0) {
-        return durationToCountdownStr(duration);
-    } else {
+    const remainingMs = moment(date).utc() - moment();
+    if (remainingMs <= 0) {
         return "ELAPSED";
     }
+    const roundedMs = Math.ceil(remainingMs / MS_PER_MINUTE) * MS_PER_MINUTE;
+    return durationToCountdownStr(moment.duration(roundedMs, "milliseconds"));
 }
 
 /* return local time and countdown string to given date as HTML*/
 function localTimeOutputHtml(date) {
     return moment(date).format("ddd @ LT") + "<br>" + dateToCountdownStr(date);
+}
+
+/* render the local time column.
+Sorting uses the date, because the shown text starts with the weekday. */
+function renderLocalTime(data, type) {
+    if (type === "sort") {
+        return data;
+    }
+    return localTimeOutputHtml(data);
 }
 
 /* mark the table row of a passed or important timer */
@@ -131,32 +131,8 @@ function createFilterDropDown(
     return obj;
 }
 
-$(document).ready(function () {
-    /* retrieve generated data from HTML page */
-    const elem = document.getElementById("dataExport");
-    const listDataCurrentUrl = elem.getAttribute("data-listDataCurrentUrl");
-    const listDataPastUrl = elem.getAttribute("data-listDataPastUrl");
-    const listDataTargetUrl = elem.getAttribute("data-listDataTargetUrl");
-    const getTimerDataUrl = elem.getAttribute("data-getTimerDataUrl");
-    const titleSolarSystem = elem.getAttribute("data-titleSolarSystem");
-    const titleRegion = elem.getAttribute("data-titleRegion");
-    const titleStructureType = elem.getAttribute("data-titleStructureType");
-    const titleTimerType = elem.getAttribute("data-titleTimerType");
-    const titleObjective = elem.getAttribute("data-titleObjective");
-    const titleOwner = elem.getAttribute("data-titleOwner");
-    const titleVisibility = elem.getAttribute("data-titleVisibility");
-    const hasPermOPSEC = elem.getAttribute("data-hasPermOPSEC") == "True";
-    const dataTablesPageLength = Number(
-        elem.getAttribute("data-dataTablesPageLength")
-    );
-    const dataTablesPaging =
-        elem.getAttribute("data-dataTablesPaging") == "True";
-    const tabId = elem.getAttribute("data-tabId");
-
-    /* activate selected tab */
-    $('button[data-bs-target="#' + tabId + '"]').tab("show");
-
-    /* Update modal with requested timer */
+/* load the details of the timer of the clicked button into the details modal */
+function handleTimerDetailsModal(getTimerDataUrl) {
     $("#modalTimerDetails").on("show.bs.modal", function (event) {
         const timer_pk = $(event.relatedTarget).data("timerpk");
 
@@ -182,6 +158,69 @@ $(document).ready(function () {
             }
         );
     });
+}
+
+const LOCAL_TIME_COLUMN_IDX = 1;
+
+/* last countdown shown for the data of a row */
+const shownCountdowns = new WeakMap();
+
+/* redraw the countdowns of all timers in the table, which have not passed.
+Only the countdown cell is updated, because rebuilding a whole row
+makes the browser reload its images.
+A cell is only written when its countdown changes, which is once a minute. */
+function updateTimers(table) {
+    table.rows().every(function () {
+        const d = this.data();
+        if (d["is_passed"]) {
+            return;
+        }
+        const countdown = dateToCountdownStr(d["date"]);
+        if (shownCountdowns.get(d) === countdown) {
+            return;
+        }
+        shownCountdowns.set(d, countdown);
+        table.cell(this.index(), LOCAL_TIME_COLUMN_IDX).data(d["date"]);
+        if (countdown === "ELAPSED") {
+            markRowAsPassed(table.row(this.index()).node(), d);
+        }
+    });
+}
+
+/* mark the row of a timer which elapsed while the page is open,
+like the server does on the next reload */
+function markRowAsPassed(row, data) {
+    data["is_passed"] = true;
+    row.classList.remove("timer-important");
+    markTimerRow(row, data);
+}
+
+$(document).ready(function () {
+    /* retrieve generated data from HTML page */
+    const elem = document.getElementById("dataExport");
+    const listDataCurrentUrl = elem.getAttribute("data-listDataCurrentUrl");
+    const listDataPastUrl = elem.getAttribute("data-listDataPastUrl");
+    const listDataTargetUrl = elem.getAttribute("data-listDataTargetUrl");
+    const getTimerDataUrl = elem.getAttribute("data-getTimerDataUrl");
+    const titleSolarSystem = elem.getAttribute("data-titleSolarSystem");
+    const titleRegion = elem.getAttribute("data-titleRegion");
+    const titleStructureType = elem.getAttribute("data-titleStructureType");
+    const titleTimerType = elem.getAttribute("data-titleTimerType");
+    const titleObjective = elem.getAttribute("data-titleObjective");
+    const titleOwner = elem.getAttribute("data-titleOwner");
+    const titleVisibility = elem.getAttribute("data-titleVisibility");
+    const hasPermOPSEC = elem.getAttribute("data-hasPermOPSEC") == "True";
+    const dataTablesPageLength = Number(
+        elem.getAttribute("data-dataTablesPageLength")
+    );
+    const dataTablesPaging =
+        elem.getAttribute("data-dataTablesPaging") == "True";
+    const tabId = elem.getAttribute("data-tabId");
+
+    /* activate selected tab */
+    $('button[data-bs-target="#' + tabId + '"]').tab("show");
+
+    handleTimerDetailsModal(getTimerDataUrl);
 
     /* build dataTables */
     let columns = [
@@ -193,9 +232,7 @@ $(document).ready(function () {
         },
         {
             data: "local_time",
-            render: function (data, type, row) {
-                return localTimeOutputHtml(data);
-            },
+            render: renderLocalTime,
         },
         { data: "location" },
         {
@@ -226,7 +263,7 @@ $(document).ready(function () {
     ];
     let idxStart = 8;
     let columnDefs = [
-        { sortable: false, targets: [idxStart - 1] },
+        { sortable: false, searchable: false, targets: [idxStart - 1] },
         createVisibleColumDef(idxStart),
     ];
 
@@ -294,7 +331,7 @@ $(document).ready(function () {
         paging: dataTablesPaging,
         pageLength: dataTablesPageLength,
         columnDefs: [
-            { sortable: false, targets: [6] },
+            { sortable: false, searchable: false, targets: [6] },
             createVisibleColumDef(7),
         ],
         createdRow: markTimerRow,
@@ -336,21 +373,12 @@ $(document).ready(function () {
         createdRow: markTimerRow,
     });
 
-    function updateTimers() {
-        table_current.rows().every(function () {
-            var d = this.data();
-            if (!d["is_passed"]) {
-                d["local_time"] = d["date"];
-                table_current.row(this).data(d);
-            }
-        });
-    }
-
     function timedUpdate() {
         updateClock();
-        updateTimers();
+        updateTimers(table_current);
     }
 
-    // Start timed updates
+    /* check every second, so an elapsed timer shows right away,
+    also after the computer wakes up from sleep */
     setInterval(timedUpdate, 1000);
 });

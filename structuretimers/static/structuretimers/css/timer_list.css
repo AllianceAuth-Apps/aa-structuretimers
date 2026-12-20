@@ -47,3 +47,20 @@ the inset box-shadow Bootstrap uses for striping and hover. */
 .table_timers > tbody > tr.timer-passed {
     --bs-table-color-state: var(--bs-secondary-color);
 }
+
+/* All headers start on the first line, also the ones that wrap. */
+.table_timers thead th {
+    vertical-align: top;
+    --first-line-middle: calc(0.5rem + 0.5rem * var(--bs-body-line-height, 1.5));
+}
+
+/* Sort arrows of DataTables are centered in the cell,
+so move them next to the first line too. Each arrow is 9px high. */
+table.dataTable.table_timers > thead > tr > th[class*="sorting"]::before {
+    top: calc(var(--first-line-middle) - 9px);
+    bottom: auto;
+}
+
+table.dataTable.table_timers > thead > tr > th[class*="sorting"]::after {
+    top: var(--first-line-middle);
+}

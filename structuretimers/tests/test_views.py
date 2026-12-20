@@ -450,6 +450,90 @@ class TestTimerListData(NoSocketsTestCase):
         self.assertTrue(obj["distance"])
 
 
+def menu_entries(actions_html: str) -> list[str]:
+    """Return the entries of an actions menu in order, with "---" for a divider."""
+    entries = re.findall(
+        r'<i class="[^"]*"></i>([^<]+)</a>|(dropdown-divider)', actions_html
+    )
+    return [text if text else "---" for text, _ in entries]
+
+
+class TestTimerListDataActions(NoSocketsTestCase):
+    def _get_actions(self, timer: Timer, user: User) -> str:
+        self.client.force_login(user)
+        response = self.client.get(
+            reverse("structuretimers:timer_list_data", args=["current"])
+        )
+        self.assertEqual(response.status_code, HTTPStatus.OK)
+        return json_response_to_dict(response)[timer.id]["actions"]
+
+    def test_should_show_only_details_button_without_permissions(self):
+        # given
+        timer = TimerFactory(details_notes="Some notes")
+        user = UserWithAccessFactory()
+
+        # when
+        actions = self._get_actions(timer, user)
+
+        # then
+        self.assertIn(f'data-timerpk="{timer.pk}"', actions)
+        self.assertNotIn("invisible", actions)
+        self.assertNotIn('data-bs-toggle="dropdown"', actions)
+
+    def test_should_hide_details_button_for_timer_without_details(self):
+        # given
+        timer = TimerFactory(details_image_url="", details_notes="")
+        user = UserWithAccessFactory()
+
+        # when
+        actions = self._get_actions(timer, user)
+
+        # then
+        self.assertIn("invisible", actions)
+        self.assertNotIn("data-timerpk", actions)
+
+    def test_should_show_only_copy_for_timer_of_other_user(self):
+        # given
+        timer = TimerFactory()
+        user = UserWithCreateFactory()
+
+        # when
+        actions = self._get_actions(timer, user)
+
+        # then
+        self.assertIn("fa-search-plus", actions)
+        self.assertEqual(menu_entries(actions), ["Copy"])
+        self.assertIn(reverse("structuretimers:copy", args=[timer.pk]), actions)
+
+    def test_should_show_all_actions_for_own_timer(self):
+        # given
+        user = UserWithCreateFactory()
+        timer = TimerFactory(user=user)
+
+        # when
+        actions = self._get_actions(timer, user)
+
+        # then
+        self.assertEqual(menu_entries(actions), ["Edit", "Copy", "---", "Delete"])
+        self.assertIn(reverse("structuretimers:edit", args=[timer.pk]), actions)
+        delete_url = reverse("structuretimers:delete", args=[timer.pk])
+        self.assertIn(
+            f'<a class="dropdown-item text-danger" href="{delete_url}">', actions
+        )
+        self.assertIn('"strategy":"fixed"', actions)  # not clipped by the table
+
+    def test_should_show_edit_and_delete_for_manager_without_create(self):
+        # given
+        timer = TimerFactory()
+        user = UserWithManageFactory()
+
+        # when
+        actions = self._get_actions(timer, user)
+
+        # then
+        self.assertEqual(menu_entries(actions), ["Edit", "---", "Delete"])
+
+
 class TestDetailView(NoSocketsTestCase):
     view_name = "structuretimers:detail"
 
