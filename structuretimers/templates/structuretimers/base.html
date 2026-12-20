@@ -1,22 +1,40 @@
 {% extends 'allianceauth/base-bs5.html' %}
 {% load i18n %}
+{% load navactive %}
 
 {% block header_nav_brand %}{% translate "Structure Timers" %}{% endblock %}
 
-{% block page_title %}{% translate title %}{% endblock %}
+{% block page_title %}{{ page_title }} - {% translate "Structure Timers" %}{% endblock %}
 
-{% block content %}{% endblock %}
+{% block content %}
+    {% include "framework/header/page-header.html" with title=page_title %}
+
+    {% block details %}{% endblock %}
+{% endblock %}
+
+{% block header_nav_collapse_left %}
+    <li class="nav-item">
+        <a class="nav-link {% navactive request 'structuretimers:timer_list' %}" href="{% url 'structuretimers:timer_list' %}">
+            {% translate "Timers" %}
+        </a>
+    </li>
+    {% if request.resolver_match.url_name != "timer_list" %}
+        <li class="nav-item">
+            <a class="nav-link active" href="#" aria-current="page">{{ page_title }}</a>
+        </li>
+    {% endif %}
+{% endblock header_nav_collapse_left %}
 
 {% block header_nav_collapse_right %}
     {% if perms.structuretimers.create_timer %}
         <li class="nav-item">
             <a class="btn btn-success me-2" href="{% url 'structuretimers:add' %}" title="{% translate 'Add new timer' %}">
-                <i class="fa-solid fa-plus"></i>&nbsp;Add timer
+                <i class="fa-solid fa-plus"></i>&nbsp;{% translate "Add timer" %}
             </a>
         </li>
     {% endif %}
     <span class="navbar-text">
-        <span class="mx-2" id="current-time" title="Current EVE time">{{ current_time }}</span>
+        <span class="mx-2" id="current-time" title="{% translate 'Current EVE time' %}">{{ current_time }}</span>
     </span>
 {% endblock header_nav_collapse_right %}
 

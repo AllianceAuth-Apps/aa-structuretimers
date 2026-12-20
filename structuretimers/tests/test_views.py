@@ -1,4 +1,5 @@
 import datetime as dt
+import re
 from http import HTTPStatus
 from unittest.mock import Mock, patch
 
@@ -759,6 +760,106 @@ class TestCopyTimerView(NoSocketsTestCase):
         self.assertEqual(timer.eve_character, owner_character)
         self.assertEqual(timer.eve_corporation, owner_character.corporation)
         self.assertEqual(timer.eve_alliance, owner_character.alliance)
+
+
+class TestPageTitles(NoSocketsTestCase):
+    """Each page shows its title in the page header and in the browser tab."""
+
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
+        cls.user = UserWithCreateFactory()
+        cls.timer = TimerFactory(user=cls.user)
+
+    def assertPageTitle(self, response: HttpResponse, title: str):
+        html = response.content.decode()
+        header = re.search(r"<h1[^>]*>(.*?)</h1>", html, re.DOTALL)
+        tab = re.search(r"<title>(.*?)</title>", html, re.DOTALL)
+        self.assertEqual(header.group(1).strip(), title)
+        self.assertTrue(tab.group(1).startswith(f"{title} - Structure Timers"))
+
+    def test_should_show_title_on_timer_list(self):
+        # given
+        self.client.force_login(self.user)
+        # when
+        response = self.client.get(reverse("structuretimers:timer_list"))
+        # then
+        self.assertPageTitle(response, "Timers")
+
+    def test_should_show_title_on_create_page(self):
+        # given
+        self.client.force_login(self.user)
+        # when
+        response = self.client.get(reverse("structuretimers:add"))
+        # then
+        self.assertPageTitle(response, "Create New Timer")
+
+    def test_should_show_title_on_copy_page(self):
+        # given
+        self.client.force_login(self.user)
+        # when
+        response = self.client.get(
+            reverse("structuretimers:copy", args=[self.timer.pk])
+        )
+        # then
+        self.assertPageTitle(response, "Copy Timer")
+
+    def test_should_show_title_on_edit_page(self):
+        # given
+        self.client.force_login(self.user)
+        # when
+        response = self.client.get(
+            reverse("structuretimers:edit", args=[self.timer.pk])
+        )
+        # then
+        self.assertPageTitle(response, "Edit Timer")
+
+    def test_should_show_title_on_delete_page(self):
+        # given
+        self.client.force_login(self.user)
+        # when
+        response = self.client.get(
+            reverse("structuretimers:delete", args=[self.timer.pk])
+        )
+        # then
+        self.assertPageTitle(response, "Delete Timer")
+
+
+class TestAppMenu(NoSocketsTestCase):
+    """The menu shows the timer list and the current page when it is another one."""
+
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
+        cls.user = UserWithCreateFactory()
+        cls.timer = TimerFactory(user=cls.user)
+
+    def menu_entries(self, response: HttpResponse) -> list[tuple[str, bool]]:
+        """Return name and active state of all entries in the app menu."""
+        html = response.content.decode()
+        menu = re.search(r'<ul id="nav-left".*?</ul>', html, re.DOTALL).group()
+        links = re.findall(r'<a class="([^"]*)"[^>]*>(.*?)</a>', menu, re.DOTALL)
+        return [(name.strip(), "active" in css.split()) for css, name in links]
+
+    def test_should_show_only_timers_on_timer_list(self):
+        # given
+        self.client.force_login(self.user)
+        # when
+        response = self.client.get(reverse("structuretimers:timer_list"))
+        # then
+        self.assertEqual(self.menu_entries(response), [("Timers", True)])
+
+    def test_should_also_show_current_page_on_other_pages(self):
+        # given
+        self.client.force_login(self.user)
+        # when
+        response = self.client.get(
+            reverse("structuretimers:edit", args=[self.timer.pk])
+        )
+        # then
+        self.assertEqual(
+            self.menu_entries(response), [("Timers", False), ("Edit Timer", True)]
+        )
 
 
 class TestSelect2Views_StructureTypes(NoSocketsTestCase):

@@ -4,6 +4,60 @@
     vertical-align: top;
   }
 
-.my_select2_dropdown {
-  color: rgb(44, 62, 80)
+/* Select2: the Bootstrap 5 theme has fixed light colors,
+so replace them with the colors of the active AA theme.
+A closed dropdown looks like the other form fields.
+The --field-* variables are set in timer_edit.js. */
+.select2-container--bootstrap-5 .select2-selection {
+    color: var(--field-color);
+    background-color: var(--field-bg);
+    border-color: var(--field-border-color);
+    border-radius: var(--bs-border-radius);
+    box-shadow: var(--field-shadow);
+}
+
+/* The open list uses the page colors, because form fields can be transparent. */
+.select2-container--bootstrap-5 .select2-dropdown,
+.select2-container--bootstrap-5 .select2-dropdown .select2-search .select2-search__field {
+    color: var(--bs-body-color);
+    background-color: var(--bs-body-bg);
+    border-color: var(--bs-border-color);
+}
+
+.select2-container--bootstrap-5 .select2-selection--single .select2-selection__rendered {
+    color: inherit;
+}
+
+.select2-container--bootstrap-5 .select2-selection--single .select2-selection__rendered .select2-selection__placeholder,
+.select2-container--bootstrap-5 .select2-dropdown .select2-results__options .select2-results__option.select2-results__message {
+    color: inherit;
+    opacity: 0.75;
+}
+
+/* arrow in the text color, the one of the theme is a dark image */
+.select2-container--bootstrap-5 .select2-selection--single {
+    position: relative;
+    background-image: none;
+}
+
+.select2-container--bootstrap-5 .select2-selection--single::after {
+    content: "";
+    position: absolute;
+    top: calc(50% - 0.35rem);
+    right: 0.9rem;
+    width: 0.5rem;
+    height: 0.5rem;
+    border: solid currentColor;
+    border-width: 0 2px 2px 0;
+    transform: rotate(45deg);
+}
+
+.select2-container--bootstrap-5 .select2-dropdown .select2-results__options .select2-results__option.select2-results__option--selected,
+.select2-container--bootstrap-5 .select2-dropdown .select2-results__options .select2-results__option[aria-selected="true"]:not(.select2-results__option--highlighted) {
+    background-color: var(--bs-primary);
+}
+
+.select2-container--bootstrap-5 .select2-dropdown .select2-results__options .select2-results__option.select2-results__option--highlighted:not(.select2-results__option--selected) {
+    color: var(--bs-body-color);
+    background-color: color-mix(in srgb, var(--bs-body-color) 12%, var(--bs-body-bg));
 }

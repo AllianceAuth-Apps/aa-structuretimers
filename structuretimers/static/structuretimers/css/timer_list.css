@@ -1,11 +1,5 @@
-.table_timers thead th,
-#tbl_preliminary thead th {
-    text-align: center
-}
-
-.table_timers tbody td,
-#tbl_preliminary tbody td {
-    text-align: center;
+.table_timers tbody td {
+    vertical-align: middle;
     word-wrap: break-word;
 }
 
@@ -21,33 +15,35 @@
     white-space: nowrap;
 }
 
-
-/*
-.nav-tabs > li {
-    font-weight: bold;
-}
-*/
-
-.flex-container {
-    display: flex;
-    margin: 0 auto;
-}
-
-.flex-container>div {
-    align-self: center;
-    padding-left: 3px;
-}
-
-.flex-container>div:first-child {
-    align-self: center;
-    padding-left: 20px;
-}
-
-
 #timerboardImgScreenshot {
     max-height: 450px;
 }
 
-.nowrap {
-    white-space: nowrap
+/* important timers: colored stripe on the left edge of the row.
+Drawn inside the cell, because a border would sit outside
+the inset box-shadow Bootstrap uses for striping and hover. */
+.table_timers > tbody > tr.timer-important > td:first-child {
+    position: relative;
+}
+
+.table_timers > tbody > tr.timer-important > td:first-child::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: 4px;
+    background-color: var(--bs-warning);
+}
+
+/* high-contrast mode replaces background colors */
+@media (forced-colors: active) {
+    .table_timers > tbody > tr.timer-important > td:first-child::before {
+        background-color: CanvasText;
+    }
+}
+
+/* passed timers: muted text */
+.table_timers > tbody > tr.timer-passed {
+    --bs-table-color-state: var(--bs-secondary-color);
 }
