@@ -62,13 +62,20 @@ function fakeMoment(now = NOW) {
     return moment;
 }
 
+/** Stand-in for the classList of an element. */
+class FakeClassList extends Set {
+    remove(name) {
+        this.delete(name);
+    }
+}
+
 /** Stand-in for an element and the jQuery object wrapping it. */
 class FakeElement {
     constructor({ data = {} } = {}) {
         this._data = data;
         this._handlers = {};
         this._loadCallback = null;
-        this.classList = new Set();
+        this.classList = new FakeClassList();
         this.content = null;
         this.innerHTML = "";
         this.isVisible = null;
@@ -115,6 +122,7 @@ class FakeElement {
 class FakeTableApi {
     constructor(rows) {
         this._rows = rows;
+        this.rowNodes = rows.map(() => new FakeElement());
         this.updatedCells = [];
         this.updatedRows = [];
     }
@@ -130,7 +138,10 @@ class FakeTableApi {
     }
 
     row(rowSelector) {
-        return { data: (data) => this.updatedRows.push([rowSelector, data]) };
+        return {
+            data: (data) => this.updatedRows.push([rowSelector, data]),
+            node: () => this.rowNodes[rowSelector],
+        };
     }
 
     cell(rowIdx, columnIdx) {
@@ -449,6 +460,37 @@ describe("updateTimers", () => {
         ctx.updateTimers(table);
         // then
         assert.deepEqual(table.updatedCells, [[0, 1, "2026-12-20T10:30:30Z"]]);
+    });
+
+    test("should mark the row of a timer which has elapsed as passed", () => {
+        // given
+        const ctx = loadTimerListJs();
+        const current = {
+            date: "2026-12-20T10:30:30Z",
+            is_passed: false,
+            is_important: true,
+        };
+        const table = new FakeTableApi([current]);
+        table.rowNodes[0].classList.add("timer-important");
+        ctx.updateTimers(table);
+        ctx.moment = fakeMoment("2026-12-20T10:30:31Z");
+        // when
+        ctx.updateTimers(table);
+        // then
+        assert.deepEqual([...table.rowNodes[0].classList], ["timer-passed"]);
+        assert.equal(current.is_passed, true);
+    });
+
+    test("should not mark the row of a timer which has not elapsed", () => {
+        // given
+        const ctx = loadTimerListJs();
+        const current = { date: "2026-12-20T10:30:30Z", is_passed: false };
+        const table = new FakeTableApi([current]);
+        // when
+        ctx.updateTimers(table);
+        // then
+        assert.deepEqual([...table.rowNodes[0].classList], []);
+        assert.equal(current.is_passed, false);
     });
 });
 

@@ -172,7 +172,18 @@ function updateTimers(table) {
         }
         shownCountdowns.set(d, countdown);
         table.cell(this.index(), LOCAL_TIME_COLUMN_IDX).data(d["date"]);
+        if (countdown === "ELAPSED") {
+            markRowAsPassed(table.row(this.index()).node(), d);
+        }
     });
+}
+
+/* mark the row of a timer which elapsed while the page is open,
+like the server does on the next reload */
+function markRowAsPassed(row, data) {
+    data["is_passed"] = true;
+    row.classList.remove("timer-important");
+    markTimerRow(row, data);
 }
 
 $(document).ready(function () {
