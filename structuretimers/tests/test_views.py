@@ -272,6 +272,43 @@ class TestTimerListData(NoSocketsTestCase):
         self.assertEqual(obj["system_name"], "")
         self.assertEqual(obj["region_name"], "")
 
+    def test_should_escape_names_as_they_are_inserted_into_the_page_as_html(self):
+        # given
+        name = '"><img src=x onerror="alert(1)">'
+        user = UserWithAccessFactory()
+        corporation = user.profile.main_character.corporation
+        corporation.corporation_name = name
+        corporation.save()
+        solar_system = EveSolarSystemFactory(
+            name=name, eve_constellation__eve_region__name=name
+        )
+        timer = TimerFactory(
+            eve_corporation=corporation,
+            eve_solar_system=solar_system,
+            owner_name=name,
+            structure_type=CitadelTypeFactory(name=name),
+            visibility=Timer.Visibility.CORPORATION,
+        )
+        self.client.force_login(user)
+
+        # when
+        response = self.client.get(reverse(self.view_name, args=["current"]))
+
+        # then
+        obj = json_response_to_dict(response)[timer.id]
+        for column in (
+            "owner_name",
+            "region_name",
+            "structure_type_name",
+            "system_name",
+            "visibility",
+        ):
+            with self.subTest(column=column):
+                self.assertEqual(
+                    obj[column],
+                    "&quot;&gt;&lt;img src=x onerror=&quot;alert(1)&quot;&gt;",
+                )
+
     def test_should_not_give_access_without_basic_permission(self):
         # given
         TimerFactory()

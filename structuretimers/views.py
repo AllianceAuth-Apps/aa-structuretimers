@@ -11,7 +11,7 @@ from django.core.exceptions import PermissionDenied
 from django.shortcuts import get_object_or_404
 from django.template.loader import render_to_string
 from django.urls import reverse
-from django.utils.html import format_html, format_html_join
+from django.utils.html import escape, format_html, format_html_join
 from django.utils.safestring import mark_safe
 from django.utils.timezone import now
 from django.utils.translation import gettext as _
@@ -156,11 +156,12 @@ class TimerListDataView(
                     "actions": self._get_data_actions(timer),
                     "timer_type_name": timer.get_timer_type_display(),
                     "objective_name": timer.get_objective_display(),
-                    "system_name": system_name,
-                    "region_name": region_name,
-                    "structure_type_name": timer.structure_type.name,
-                    "owner_name": owner_name,
-                    "visibility": visibility,
+                    # DataTables inserts these into the page as HTML
+                    "system_name": escape(system_name),
+                    "region_name": escape(region_name),
+                    "structure_type_name": escape(timer.structure_type.name),
+                    "owner_name": escape(owner_name),
+                    "visibility": escape(visibility),
                     "opsec_str": yesno_str(timer.is_opsec),
                     "is_opsec": timer.is_opsec,
                     "is_passed": timer.date < now() if timer.date else None,
