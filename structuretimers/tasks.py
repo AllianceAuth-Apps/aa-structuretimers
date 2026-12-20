@@ -325,10 +325,10 @@ def calc_timer_distances_for_all_staging_systems(
         )
 
 
-@shared_task
+@shared_task(bind=True)
 @rate_limit_retry_task
 def calc_timer_distances_for_staging_system(
-    timer_pk: int, staging_system_pk: int, force_update: bool = False
+    _self, timer_pk: int, staging_system_pk: int, force_update: bool = False
 ) -> None:
     """Calc distances for a timer from a staging system."""
     timer = Timer.objects.get(pk=timer_pk)

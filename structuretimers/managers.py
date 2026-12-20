@@ -128,7 +128,8 @@ class DistancesFromStagingManager(models.Manager):
         force_update: bool = False,
     ):
         """Calculate distances for a timer from a staging system."""
-        obj, created = self.get_or_create(timer=timer, staging_system=staging_system)
-        if force_update or created:
+        obj, _ = self.get_or_create(timer=timer, staging_system=staging_system)
+        # An existing entry is still empty when its last calculation failed
+        if force_update or obj.light_years is None:
             obj.calculate()
             obj.save()
