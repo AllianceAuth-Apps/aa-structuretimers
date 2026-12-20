@@ -98,6 +98,28 @@ class TestNotificationRule_Validations(NoSocketsTestCase):
         self.assertRedirects(response, self.changelist_url)
         self.assertEqual(NotificationRule.objects.count(), 1)
 
+    def test_should_show_error_when_field_is_missing_or_invalid(self):
+        cases = [
+            ("missing trigger", "trigger", ""),
+            ("invalid scheduled time", "scheduled_time", "invalid"),
+            ("invalid timer type", "require_timer_types", ["invalid"]),
+            ("unknown corporation", "require_corporations", [99999999]),
+        ]
+        for name, field_name, value in cases:
+            with self.subTest(name=name):
+                # given
+                form_data = self.form_data | {field_name: value}
+
+                # when
+                response = self.client.post(self.add_url, data=form_data)
+
+                # then
+                self.assertEqual(response.status_code, HTTPStatus.OK)
+                self.assertEqual(NotificationRule.objects.count(), 0)
+                form = response.context["adminform"].form
+                self.assertEqual(set(form.errors), {field_name})
+                self.assertEqual(len(form.errors[field_name]), 1)
+
     def test_can_not_have_same_options_timer_types(self):
         # given
         form_data = self.form_data | {
