@@ -825,6 +825,43 @@ class TestPageTitles(NoSocketsTestCase):
         self.assertPageTitle(response, "Delete Timer")
 
 
+class TestAppMenu(NoSocketsTestCase):
+    """The menu shows the timer list and the current page when it is another one."""
+
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
+        cls.user = UserWithCreateFactory()
+        cls.timer = TimerFactory(user=cls.user)
+
+    def menu_entries(self, response: HttpResponse) -> list[tuple[str, bool]]:
+        """Return name and active state of all entries in the app menu."""
+        html = response.content.decode()
+        menu = re.search(r'<ul id="nav-left".*?</ul>', html, re.DOTALL).group()
+        links = re.findall(r'<a class="([^"]*)"[^>]*>(.*?)</a>', menu, re.DOTALL)
+        return [(name.strip(), "active" in css.split()) for css, name in links]
+
+    def test_should_show_only_timers_on_timer_list(self):
+        # given
+        self.client.force_login(self.user)
+        # when
+        response = self.client.get(reverse("structuretimers:timer_list"))
+        # then
+        self.assertEqual(self.menu_entries(response), [("Timers", True)])
+
+    def test_should_also_show_current_page_on_other_pages(self):
+        # given
+        self.client.force_login(self.user)
+        # when
+        response = self.client.get(
+            reverse("structuretimers:edit", args=[self.timer.pk])
+        )
+        # then
+        self.assertEqual(
+            self.menu_entries(response), [("Timers", False), ("Edit Timer", True)]
+        )
+
+
 class TestSelect2Views_StructureTypes(NoSocketsTestCase):
     view_name = "structuretimers:select2_structure_types"
 

@@ -1,5 +1,6 @@
 {% extends 'allianceauth/base-bs5.html' %}
 {% load i18n %}
+{% load navactive %}
 
 {% block header_nav_brand %}{% translate "Structure Timers" %}{% endblock %}
 
@@ -10,6 +11,19 @@
 
     {% block details %}{% endblock %}
 {% endblock %}
+
+{% block header_nav_collapse_left %}
+    <li class="nav-item">
+        <a class="nav-link {% navactive request 'structuretimers:timer_list' %}" href="{% url 'structuretimers:timer_list' %}">
+            {% translate "Timers" %}
+        </a>
+    </li>
+    {% if request.resolver_match.url_name != "timer_list" %}
+        <li class="nav-item">
+            <a class="nav-link active" href="#" aria-current="page">{{ page_title }}</a>
+        </li>
+    {% endif %}
+{% endblock header_nav_collapse_left %}
 
 {% block header_nav_collapse_right %}
     {% if perms.structuretimers.create_timer %}
