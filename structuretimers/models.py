@@ -931,8 +931,8 @@ class NotificationRule(models.Model):
         if is_matching and self.exclude_alliances.exists():
             is_matching = timer.eve_alliance not in self.exclude_alliances.all()
 
-        if is_matching and timer.eve_solar_system and self.require_regions.exists():
-            is_matching = (
+        if is_matching and self.require_regions.exists():
+            is_matching = bool(timer.eve_solar_system) and (
                 timer.eve_solar_system.eve_constellation.eve_region
                 in self.require_regions.all()
             )
