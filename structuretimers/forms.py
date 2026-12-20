@@ -238,7 +238,10 @@ class TimerForm(forms.ModelForm):
                 code="details_url_failed_to_load",
             ) from ex
 
-        image_type = puremagic.from_string(r.content, mime=True)
+        try:
+            image_type = puremagic.from_string(r.content, mime=True)
+        except (puremagic.PureError, ValueError):  # ValueError: empty content
+            image_type = None
         if image_type not in {"image/gif", "image/jpeg", "image/png"}:
             logger.warning(
                 "%s is not a valid image type for URL: %s",

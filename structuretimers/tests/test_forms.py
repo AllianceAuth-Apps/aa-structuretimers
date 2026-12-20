@@ -269,6 +269,32 @@ class TestTimerFormIsValid(NoSocketsTestCase):
         # when / then
         self.assertFalse(form.is_valid())
 
+    @patch(FORMS_PATH + ".requests.get", spec=True)
+    def test_should_show_error_when_content_is_not_a_valid_image(self, mock_get):
+        cases = [
+            ("unidentifiable content", b"\x01\x02\x03\x04"),
+            ("empty content", b""),
+        ]
+        for name, content in cases:
+            with self.subTest(name=name):
+                # given
+                mock_get.return_value.content = content
+                form_data = create_form_data(
+                    days_left=0,
+                    hours_left=3,
+                    minutes_left=30,
+                    details_image_url="http://www.example.com/image.png",
+                )
+                form = TimerForm(data=form_data)
+                # when
+                result = form.is_valid()
+                # then
+                self.assertFalse(result)
+                self.assertIn(
+                    "URL does not point to a valid image file",
+                    str(form.errors["details_image_url"]),
+                )
+
     def test_should_allow_theft_timer_for_skyhook_only(self):
         cases = [
             ("skyhook", EveTypeId.ORBITAL_SKYHOOK.value, True),
