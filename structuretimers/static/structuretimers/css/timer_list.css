@@ -1,11 +1,5 @@
-.table_timers thead th,
-#tbl_preliminary thead th {
-    text-align: center
-}
-
-.table_timers tbody td,
-#tbl_preliminary tbody td {
-    text-align: center;
+.table_timers tbody td {
+    vertical-align: middle;
     word-wrap: break-word;
 }
 
