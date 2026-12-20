@@ -1069,7 +1069,7 @@ class DistancesFromStaging(models.Model):
 
     def calculate(self):
         """Calculate all distances."""
-        if self.staging_system.eve_solar_system:
+        if self.staging_system.eve_solar_system and self.timer.eve_solar_system:
             self.light_years = meters_to_ly(
                 self.staging_system.eve_solar_system.distance_to(
                     self.timer.eve_solar_system

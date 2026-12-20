@@ -760,3 +760,23 @@ class TestDistancesFromStaging_Calculate(NoSocketsTestCase):
         # then
         self.assertIsNone(distances.light_years)
         self.assertIsNone(distances.jumps)
+
+    def test_should_not_calculate_distances_when_timer_has_no_solar_system(
+        self, mock_distance_to, mock_jumps_to
+    ):
+        # given
+        mock_distance_to.return_value = None
+        mock_jumps_to.return_value = None
+        distances = DistancesFromStagingFactory(
+            timer=TimerFactory(eve_solar_system=None),
+            staging_system=StagingSystemFactory(),
+            light_years=None,
+            jumps=None,
+        )
+        # when
+        distances.calculate()
+        # then
+        self.assertIsNone(distances.light_years)
+        self.assertIsNone(distances.jumps)
+        # the real method crashes when called without a destination
+        mock_jumps_to.assert_not_called()
