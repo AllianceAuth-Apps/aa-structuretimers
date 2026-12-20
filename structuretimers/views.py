@@ -422,7 +422,9 @@ class EditTimerView(EditTimerMixin, TimerManagementView, AddUpdateMixin, UpdateV
 class CopyTimerView(CreateTimerView):
     def get_form_kwargs(self):
         kwargs = super().get_form_kwargs()
-        old_obj = get_object_or_404(Timer, pk=self.kwargs["pk"])
+        old_obj = get_object_or_404(
+            Timer.objects.visible_to_user(self.request.user), pk=self.kwargs["pk"]
+        )
         new_obj = deepcopy(old_obj)
         new_obj.pk = None
         new_obj.date = None

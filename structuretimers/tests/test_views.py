@@ -518,6 +518,76 @@ class TestEditRemoveTimerView(NoSocketsTestCase):
         self.assertEqual(timer.structure_name, "Hacked Name")
 
 
+class TestCopyTimerView(NoSocketsTestCase):
+    view_name = "structuretimers:copy"
+
+    def test_should_show_copy_form_for_visible_timer(self):
+        # given
+        timer = TimerFactory(structure_name="Alpha")
+        self.client.force_login(UserWithCreateFactory())
+
+        # when
+        response = self.client.get(reverse(self.view_name, args=[timer.pk]))
+
+        # then
+        self.assertEqual(response.status_code, HTTPStatus.OK)
+        self.assertContains(response, "Alpha")
+
+    def test_should_not_show_opsec_timer_without_opsec_access(self):
+        # given
+        timer = TimerFactory(is_opsec=True)
+        self.client.force_login(UserWithCreateFactory())
+
+        # when
+        response = self.client.get(reverse(self.view_name, args=[timer.pk]))
+
+        # then
+        self.assertEqual(response.status_code, HTTPStatus.NOT_FOUND)
+
+    def test_should_not_show_timer_restricted_to_other_corporation(self):
+        # given
+        timer = TimerFactory(
+            visibility=Timer.Visibility.CORPORATION,
+            eve_corporation=EveCorporationInfoFactory(),
+        )
+        self.client.force_login(UserWithCreateFactory())
+
+        # when
+        response = self.client.get(reverse(self.view_name, args=[timer.pk]))
+
+        # then
+        self.assertEqual(response.status_code, HTTPStatus.NOT_FOUND)
+
+    @patch(
+        "structuretimers.models._task_calc_timer_distances_for_all_staging_systems",
+        Mock(),
+    )
+    @patch("structuretimers.models._task_schedule_notifications_for_timer", Mock())
+    def test_should_not_copy_opsec_timer_without_opsec_access(self):
+        # given
+        timer = TimerFactory(is_opsec=True)
+        self.client.force_login(UserWithCreateFactory())
+        form_data = {
+            "eve_solar_system_2": str(timer.eve_solar_system_id),
+            "structure_type_2": str(timer.structure_type_id),
+            "timer_type": Timer.Type.ARMOR,
+            "objective": Timer.Objective.UNDEFINED,
+            "visibility": Timer.Visibility.UNRESTRICTED,
+            "days_left": 1,
+            "hours_left": 2,
+            "minutes_left": 3,
+        }
+
+        # when
+        response = self.client.post(
+            reverse(self.view_name, args=[timer.pk]), data=form_data
+        )
+
+        # then
+        self.assertEqual(response.status_code, HTTPStatus.NOT_FOUND)
+        self.assertEqual(Timer.objects.count(), 1)
+
+
 class TestSelect2Views_StructureTypes(NoSocketsTestCase):
     view_name = "structuretimers:select2_structure_types"
 
