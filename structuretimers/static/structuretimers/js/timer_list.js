@@ -293,7 +293,10 @@ $(document).ready(function () {
         lengthMenu: lengthMenu,
         paging: dataTablesPaging,
         pageLength: dataTablesPageLength,
-        columnDefs: [createVisibleColumDef(7)],
+        columnDefs: [
+            { sortable: false, targets: [6] },
+            createVisibleColumDef(7),
+        ],
         createdRow: markTimerRow,
         filterDropDown: createFilterDropDown(
             7,
