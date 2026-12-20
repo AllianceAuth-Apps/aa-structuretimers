@@ -1,5 +1,7 @@
 from http import HTTPStatus
+from unittest.mock import patch
 
+from django.contrib.messages import get_messages
 from django.test import override_settings
 from django.urls import reverse
 
@@ -12,13 +14,17 @@ from app_utils.testing import NoSocketsTestCase
 
 from structuretimers.admin import _get_multiselect_display
 from structuretimers.models import NotificationRule, StagingSystem, Timer
+from structuretimers.tasks import TASK_PRIORITY_HIGH
 
 from .testdata.factory import (
     DiscordWebhookFactory,
     EveSolarSystemFactory,
     NotificationRuleFactory,
     StagingSystemFactory,
+    TimerFactory,
 )
+
+ADMIN_PATH = "structuretimers.admin"
 
 
 class TestNotificationRule_ChangeList(NoSocketsTestCase):
@@ -220,6 +226,167 @@ class TestStagingSystemAdmin(NoSocketsTestCase):
             StagingSystem.objects.filter(is_main=True).get().eve_solar_system,
             solar_system_2,
         )
+
+
+class TestTimerAdmin(NoSocketsTestCase):
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.user = UserFactory(is_staff=True, is_superuser=True)
+        cls.changelist_url = reverse("admin:structuretimers_timer_changelist")
+
+    def setUp(self):
+        self.client.force_login(self.user)
+
+    def _send_test_notification(self, *timers: Timer):
+        return self.client.post(
+            self.changelist_url,
+            data={
+                "action": "send_test_notification",
+                "_selected_action": [timer.pk for timer in timers],
+            },
+        )
+
+    def test_can_open_list(self):
+        # given
+        TimerFactory()
+        TimerFactory(timer_type=Timer.Type.PRELIMINARY)
+
+        # when
+        response = self.client.get(self.changelist_url)
+
+        # then
+        self.assertEqual(response.status_code, HTTPStatus.OK)
+        self.assertEqual(response.context["cl"].result_count, 2)
+
+    @patch(ADMIN_PATH + ".tasks.send_messages_for_webhook")
+    @patch(ADMIN_PATH + ".Timer.send_notification")
+    def test_should_send_test_notifications_to_enabled_webhooks_only(
+        self, mock_send_notification, mock_send_messages
+    ):
+        # given
+        webhook = DiscordWebhookFactory()
+        DiscordWebhookFactory(is_enabled=False)
+
+        # when
+        response = self._send_test_notification(TimerFactory(), TimerFactory())
+
+        # then
+        self.assertRedirects(response, self.changelist_url)
+        webhooks = [o.kwargs["webhook"] for o in mock_send_notification.mock_calls]
+        self.assertListEqual(webhooks, [webhook, webhook])
+        mock_send_messages.apply_async.assert_called_once_with(
+            args=[webhook.pk], priority=TASK_PRIORITY_HIGH
+        )
+        messages = [str(o) for o in get_messages(response.wsgi_request)]
+        self.assertListEqual(messages, ["Sent 2 test notifications to 1 webhooks."])
+
+    @patch(ADMIN_PATH + ".tasks.send_messages_for_webhook")
+    @patch(ADMIN_PATH + ".Timer.send_notification")
+    def test_should_warn_when_no_webhook_is_enabled(
+        self, mock_send_notification, mock_send_messages
+    ):
+        # given
+        DiscordWebhookFactory(is_enabled=False)
+
+        # when
+        response = self._send_test_notification(TimerFactory())
+
+        # then
+        self.assertRedirects(response, self.changelist_url)
+        mock_send_notification.assert_not_called()
+        mock_send_messages.apply_async.assert_not_called()
+        messages = [str(o) for o in get_messages(response.wsgi_request)]
+        self.assertListEqual(messages, ["No enabled webhook found."])
+
+    @patch(ADMIN_PATH + ".tasks.send_messages_for_webhook")
+    @patch(ADMIN_PATH + ".Timer.send_notification", autospec=True)
+    def test_should_skip_restricted_timers(
+        self, mock_send_notification, mock_send_messages
+    ):
+        # given
+        webhook = DiscordWebhookFactory()
+        timer = TimerFactory()
+        timer_opsec = TimerFactory(is_opsec=True)
+        timer_corporation = TimerFactory(visibility=Timer.Visibility.CORPORATION)
+
+        # when
+        response = self._send_test_notification(timer, timer_opsec, timer_corporation)
+
+        # then
+        self.assertRedirects(response, self.changelist_url)
+        timers = [o.args[0] for o in mock_send_notification.mock_calls]
+        self.assertListEqual(timers, [timer])
+        mock_send_messages.apply_async.assert_called_once_with(
+            args=[webhook.pk], priority=TASK_PRIORITY_HIGH
+        )
+        messages = [str(o) for o in get_messages(response.wsgi_request)]
+        self.assertListEqual(
+            messages,
+            [
+                "Skipped 2 OPSEC or visibility-restricted timers.",
+                "Sent 1 test notifications to 1 webhooks.",
+            ],
+        )
+
+    @patch(ADMIN_PATH + ".tasks.send_messages_for_webhook")
+    @patch(ADMIN_PATH + ".Timer.send_notification")
+    def test_should_send_nothing_when_all_timers_are_restricted(
+        self, mock_send_notification, mock_send_messages
+    ):
+        # given
+        DiscordWebhookFactory()
+        timer = TimerFactory(visibility=Timer.Visibility.ALLIANCE)
+
+        # when
+        response = self._send_test_notification(timer)
+
+        # then
+        self.assertRedirects(response, self.changelist_url)
+        mock_send_notification.assert_not_called()
+        mock_send_messages.apply_async.assert_not_called()
+        messages = [str(o) for o in get_messages(response.wsgi_request)]
+        self.assertListEqual(
+            messages, ["Skipped 1 OPSEC or visibility-restricted timers."]
+        )
+
+    @patch(ADMIN_PATH + ".tasks.send_messages_for_webhook")
+    @patch(ADMIN_PATH + ".Timer.send_notification")
+    def test_should_send_nothing_when_too_many_timers_are_selected(
+        self, mock_send_notification, mock_send_messages
+    ):
+        # given
+        DiscordWebhookFactory()
+        timers = TimerFactory.create_batch(6)
+
+        # when
+        response = self._send_test_notification(*timers)
+
+        # then
+        self.assertRedirects(response, self.changelist_url)
+        mock_send_notification.assert_not_called()
+        mock_send_messages.apply_async.assert_not_called()
+        messages = [str(o) for o in get_messages(response.wsgi_request)]
+        self.assertListEqual(
+            messages, ["Please select no more than 5 timers for test notifications."]
+        )
+
+    @patch(ADMIN_PATH + ".tasks.send_messages_for_webhook")
+    @patch(ADMIN_PATH + ".Timer.send_notification")
+    def test_should_send_when_maximum_number_of_timers_is_selected(
+        self, mock_send_notification, mock_send_messages
+    ):
+        # given
+        DiscordWebhookFactory()
+        timers = TimerFactory.create_batch(5)
+
+        # when
+        response = self._send_test_notification(*timers)
+
+        # then
+        self.assertRedirects(response, self.changelist_url)
+        self.assertEqual(mock_send_notification.call_count, 5)
+        mock_send_messages.apply_async.assert_called_once()
 
 
 class TestGetMultiselectDisplay(NoSocketsTestCase):

@@ -3,8 +3,9 @@
 from typing import Any
 
 from django import forms
-from django.contrib import admin
+from django.contrib import admin, messages
 from django.core.exceptions import ValidationError
+from django.db.models import QuerySet
 from django.db.models.functions import Lower
 from django.utils.safestring import mark_safe
 from django.utils.timezone import now
@@ -12,8 +13,8 @@ from eveuniverse.models import EveRegion
 
 from allianceauth.eveonline.models import EveAllianceInfo, EveCorporationInfo
 
-from . import tasks
-from .models import (
+from structuretimers import tasks
+from structuretimers.models import (
     DiscordWebhook,
     NotificationRule,
     ScheduledNotification,
@@ -317,52 +318,93 @@ class ScheduledNotificationAdmin(admin.ModelAdmin):
         return False
 
 
-# @admin.register(Timer)
-# class TimerAdmin(admin.ModelAdmin):
-#     list_select_related = ("eve_solar_system", "structure_type", "user")
-#     list_filter = (
-#         "timer_type",
-#         ("eve_solar_system", admin.RelatedOnlyFieldListFilter),
-#         ("structure_type", admin.RelatedOnlyFieldListFilter),
-#         "objective",
-#         "owner_name",
-#         ("user", admin.RelatedOnlyFieldListFilter),
-#         "is_opsec",
-#     )
-#     ordering = ("-date",)
-#     autocomplete_fields = ["eve_solar_system", "structure_type"]
+@admin.register(Timer)
+class TimerAdmin(admin.ModelAdmin):
+    # test messages share the queue with real alerts and would delay them
+    MAX_TEST_NOTIFICATIONS = 5
 
-#     """
-#     def _scheduled_notifications(self, obj):
-#         return sorted(
-#             [
-#                 x["notification_date"].strftime(DATETIME_FORMAT)
-#                 for x in ScheduledNotification.objects.filter(
-#                     timer=obj, notification_date__gt=now()
-#                 ).values("notification_date", "notification_rule_id")
-#             ]
-#         )
-#     """
-#     actions = ["send_test_notification"]
+    list_display = (
+        "date",
+        "timer_type",
+        "eve_solar_system",
+        "structure_type",
+        "structure_name",
+        "owner_name",
+        "user",
+        "is_opsec",
+    )
+    list_select_related = ("eve_solar_system", "structure_type", "user")
+    list_filter = (
+        "timer_type",
+        ("eve_solar_system", admin.RelatedOnlyFieldListFilter),
+        ("structure_type", admin.RelatedOnlyFieldListFilter),
+        "objective",
+        "owner_name",
+        ("user", admin.RelatedOnlyFieldListFilter),
+        "is_opsec",
+    )
+    ordering = ("-date",)
+    search_fields = ("structure_name", "owner_name", "eve_solar_system__name")
 
-#     def send_test_notification(self, request, queryset):
-#         for timer in queryset:
-#             for webhook in DiscordWebhook.objects.filter(is_enabled=True):
-#                 timer.send_notification(
-#                     webhook=webhook,
-#                     content=f"Test notification sent by **{request.user}**",
-#                 )
+    def has_add_permission(self, *args, **kwargs):
+        return False
 
-#             self.message_user(
-#                 request, f"Initiated sending test notification for timer: {timer}"
-#             )
+    def has_change_permission(self, *args, **kwargs):
+        return False
 
-#         for webhook in DiscordWebhook.objects.filter(is_enabled=True):
-#             tasks.send_messages_for_webhook.delay(webhook.pk)
+    actions = ["send_test_notification"]
 
-#     send_test_notification.short_description = (
-#         "Send test notification for selected timers to all enabled webhooks"
-#     )
+    @admin.action(
+        description="Send test notification for selected timers to enabled webhooks"
+    )
+    def send_test_notification(self, request, queryset: QuerySet[Timer]):
+        webhooks = DiscordWebhook.objects.filter(is_enabled=True)
+        if not webhooks:
+            self.message_user(request, "No enabled webhook found.", messages.WARNING)
+            return
+
+        selected = queryset.count()
+        if selected > self.MAX_TEST_NOTIFICATIONS:
+            self.message_user(
+                request,
+                f"Please select no more than {self.MAX_TEST_NOTIFICATIONS} timers "
+                "for test notifications.",
+                messages.WARNING,
+            )
+            return
+
+        # webhooks can belong to channels that must not see restricted timers
+        timers = queryset.filter(
+            is_opsec=False, visibility=Timer.Visibility.UNRESTRICTED
+        )
+        skipped = selected - len(timers)
+        if skipped:
+            self.message_user(
+                request,
+                f"Skipped {skipped} OPSEC or visibility-restricted timers.",
+                messages.WARNING,
+            )
+        if not timers:
+            return
+
+        count = 0
+        for timer in timers:
+            for webhook in webhooks:
+                timer.send_notification(
+                    webhook=webhook,
+                    content=f"Test notification sent by **{request.user}**",
+                )
+                count += 1
+
+        for webhook in webhooks:
+            tasks.send_messages_for_webhook.apply_async(
+                args=[webhook.pk], priority=tasks.TASK_PRIORITY_HIGH
+            )
+
+        self.message_user(
+            request,
+            f"Sent {count} test notifications to {len(webhooks)} webhooks.",
+        )
 
 
 class StagingSystemAdminForm(forms.ModelForm):
