@@ -1,7 +1,6 @@
 """Tasks."""
 
 import datetime as dt
-from typing import Optional
 
 from celery import shared_task
 
@@ -241,9 +240,7 @@ def schedule_notifications_for_rule(notification_rule_pk: int) -> None:
 
 
 @shared_task
-def send_test_message_to_webhook(
-    webhook_pk: int, user_pk: Optional[int] = None
-) -> None:
+def send_test_message_to_webhook(webhook_pk: int, user_pk: int | None = None) -> None:
     """Send a test message to given webhook.
     Optionally inform user about result if user ok is given
     """
@@ -264,8 +261,7 @@ def send_test_message_to_webhook(
     notify(
         user=user,
         title=(
-            f"{__title__}: Result of test message to webhook {webhook}: "
-            f"{level.upper()}"
+            f"{__title__}: Result of test message to webhook {webhook}: {level.upper()}"
         ),
         message=message,
         level=level,

@@ -1,3 +1,5 @@
+"""Command for migrating timers from Alliance Auth's timerboard."""
+
 from django.core.management.base import BaseCommand, CommandError
 from django.db.models import QuerySet
 from django.utils.timezone import now
@@ -52,16 +54,18 @@ _TIMER_TYPE_MAP = {
 
 
 class Command(BaseCommand):
+    """Migrate pending timers from Alliance Auth's Structure Timers app."""
+
     help = "Migrate pending timers from Alliance Auth's Structure Timers app."
 
-    def add_arguments(self, parser):
+    def add_arguments(self, parser):  # noqa: D102
         parser.add_argument(
             "--dry-run",
             action="store_true",
             help="Perform's a dry run. Does not actually migrate, but will show potential issues.",
         )
 
-    def _migrate_timers(
+    def _migrate_timers(  # noqa: PLR0912
         self, auth_timers_qs: QuerySet[AuthTimer], is_dry_run: bool
     ) -> None:
         migrated_count = 0
@@ -162,7 +166,7 @@ class Command(BaseCommand):
             f"- Total: {total}"
         )
 
-    def handle(self, *args, **options):
+    def handle(self, *args, **options):  # noqa: D102
         if "timerboard" not in app_labels():
             raise CommandError("The Alliance Auth timerboard app is not installed.")
 

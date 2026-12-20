@@ -1,6 +1,6 @@
 from datetime import timedelta
 from http import HTTPStatus
-from typing import Any, Dict
+from typing import Any
 from unittest.mock import Mock, patch
 
 from django.test import override_settings
@@ -195,7 +195,7 @@ class TestEditTimer(NoSocketsTestCase):
         self.assertEqual(response.status_code, HTTPStatus.FORBIDDEN)
 
 
-def _make_form_data_from_timer(timer: Timer) -> Dict[str, Any]:
+def _make_form_data_from_timer(timer: Timer) -> dict[str, Any]:
     form_data = {
         "date": timer.date.isoformat(),
         "details_image_url": timer.details_image_url or "",

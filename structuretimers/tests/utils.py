@@ -23,7 +23,7 @@ class isolated_subtest(AbstractContextManager):
         try:
             transaction.set_rollback(True)
         finally:
-            return self.atomic.__exit__(exc_type, exc_val, exc_tb)
+            self.atomic.__exit__(exc_type, exc_val, exc_tb)
 
 
 def add_permission_to_user_by_name(perm: str, user: User) -> User:

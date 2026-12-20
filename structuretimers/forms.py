@@ -1,7 +1,7 @@
 """Forms."""
 
 import datetime as dt
-from typing import Any, Dict
+from typing import Any
 
 import puremagic
 import requests
@@ -120,6 +120,7 @@ class TimerForm(forms.ModelForm):
         )
 
     def __init__(self, *args, **kwargs):
+        """Accept the current user and preload the select2 choices when editing."""
         self.user = kwargs.pop("user", None)
         if "instance" in kwargs and kwargs["instance"] is not None:
             my_instance = kwargs["instance"]
@@ -142,6 +143,7 @@ class TimerForm(forms.ModelForm):
             ]
 
     def clean(self):
+        """Validate the inputs and align the timer type with the given date."""
         cleaned_data = super().clean()
         if cleaned_data.get("eve_solar_system_2"):
             self._clean_solar_system(cleaned_data)
@@ -181,7 +183,7 @@ class TimerForm(forms.ModelForm):
         ):
             cleaned_data["timer_type"] = Timer.Type.NONE.value
 
-    def _clean_structure_type(self, cleaned_data: Dict[str, Any]):
+    def _clean_structure_type(self, cleaned_data: dict[str, Any]):
         try:
             structure_type = EveType.objects.get(id=cleaned_data["structure_type_2"])
         except EveType.DoesNotExist as ex:
@@ -207,7 +209,7 @@ class TimerForm(forms.ModelForm):
                 {"timer_type": _("Theft timers are valid for skyhook only.")}
             )
 
-    def _clean_solar_system(self, cleaned_data: Dict[str, Any]):
+    def _clean_solar_system(self, cleaned_data: dict[str, Any]):
         try:
             solar_system = EveSolarSystem.objects.get(
                 id=cleaned_data["eve_solar_system_2"]
@@ -221,7 +223,7 @@ class TimerForm(forms.ModelForm):
         ]
 
     @staticmethod
-    def _clean_image(cleaned_data: Dict[str, Any]):
+    def _clean_image(cleaned_data: dict[str, Any]):
         details_image_url = cleaned_data.get("details_image_url", "")
         try:
             r = requests.get(details_image_url, stream=True, timeout=(3.0, 10.0))
@@ -259,6 +261,7 @@ class TimerForm(forms.ModelForm):
             )
 
     def save(self, commit=True):
+        """Save the timer with its calculated date and the owner of new timers."""
         timer = super().save(commit=False)
 
         # character / corporation / alliance

@@ -1,4 +1,4 @@
-# flake8: noqa
+# ruff: noqa: E402
 """scripts generates large amount of timers for load testing"""
 
 import os
@@ -9,7 +9,6 @@ myauth_dir = Path(__file__).parent.parent.parent.parent.parent / "myauth"
 sys.path.insert(0, str(myauth_dir))
 
 import django
-from django.apps import apps
 
 # init and setup django project
 os.environ.setdefault("DJANGO_SETTINGS_MODULE", "myauth.settings.local")
@@ -43,7 +42,7 @@ for _ in range(MAX_TIMERS):
         structure_type_id=random.choice(structure_type_ids),
         date=now()
         + dt.timedelta(days=random.randint(1, 100), hours=random.randint(0, 59)),
-        structure_name=f"Generated Timer",
+        structure_name="Generated Timer",
         objective=random.choice([elem[0] for elem in Timer.Objective.choices]),
         owner_name=random.choice(owner_names),
     )

@@ -1,10 +1,9 @@
 """Views."""
 
-# pylint: disable=too-many-ancestors,missing-function-docstring, missing-class-docstring
-
+import contextlib
 import math
+from collections.abc import Iterable
 from copy import deepcopy
-from typing import Iterable
 
 from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin, PermissionRequiredMixin
@@ -12,7 +11,7 @@ from django.core.exceptions import PermissionDenied
 from django.shortcuts import get_object_or_404
 from django.template.loader import render_to_string
 from django.urls import reverse
-from django.utils.html import format_html
+from django.utils.html import format_html, format_html_join
 from django.utils.safestring import mark_safe
 from django.utils.timezone import now
 from django.utils.translation import gettext as _
@@ -68,12 +67,10 @@ class TimerListView(LoginRequiredMixin, PermissionRequiredMixin, TemplateView):
         selected_staging_system = None
         staging_system_name = self.request.GET.get("staging")
         if staging_system_name:
-            try:
+            with contextlib.suppress(StagingSystem.DoesNotExist, ValueError):
                 selected_staging_system = staging_systems_qs.get(
                     eve_solar_system__name=self.request.GET.get("staging")
                 )
-            except (StagingSystem.DoesNotExist, ValueError):
-                pass
         if not selected_staging_system:
             selected_staging_system = staging_systems_qs.filter(is_main=True).first()
             if not selected_staging_system:
@@ -123,7 +120,7 @@ class TimerListDataView(
         )
         return timers_qs
 
-    def get_data(self, context):
+    def get_data(self, context):  # noqa: ARG002
         data = []
         timers: Iterable[Timer] = self.object_list
         for timer in timers:
@@ -210,12 +207,10 @@ class TimerListDataView(
 
         objective = format_html(
             "{}<br>{}",
-            mark_safe(
-                bootstrap5_label_html(
-                    timer.get_objective_display(), timer.label_type_for_objective()
-                )
+            bootstrap5_label_html(
+                timer.get_objective_display(), timer.label_type_for_objective()
             ),
-            mark_safe(" ".join(tags)),
+            format_html_join(" ", "{}", ((tag,) for tag in tags)),
         )
 
         return is_restricted, objective
@@ -283,11 +278,13 @@ class TimerListDataView(
         if timer.details_image_url or timer.details_notes:
             disabled_html = ""
             button_type = "primary"
-            data_toggle = 'data-bs-toggle="modal" data-bs-target="#modalTimerDetails" '
+            data_toggle = mark_safe(
+                'data-bs-toggle="modal" data-bs-target="#modalTimerDetails" '
+            )
             title = "Show details of this timer"
         else:
             button_type = "secondary"
-            disabled_html = " disabled"
+            disabled_html = mark_safe(" disabled")
             data_toggle = ""
             title = "No details available"
         actions += (
@@ -300,9 +297,9 @@ class TimerListDataView(
                 "</button>",
                 button_type,
                 title,
-                mark_safe(data_toggle),
+                data_toggle,
                 timer.pk,
-                mark_safe(disabled_html),
+                disabled_html,
             )
             + "&nbsp;"
         )
@@ -408,7 +405,7 @@ class EditTimerMixin:
             )
             can_edit = self.object.user_can_edit(self.request.user)
             if not can_view or not can_edit:
-                raise PermissionDenied()
+                raise PermissionDenied
 
         return super().dispatch(request, *args, **kwargs)
 

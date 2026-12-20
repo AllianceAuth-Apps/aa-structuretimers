@@ -1,8 +1,6 @@
 """Admin module."""
 
-# pylint: disable=missing-class-docstring, missing-function-docstring
-
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any
 
 from django import forms
 from django.contrib import admin
@@ -62,11 +60,12 @@ class DiscordWebhookAdmin(admin.ModelAdmin):
 
 
 def field_nice_display(name: str) -> str:
+    """Return a field name formatted for display."""
     return name.replace("_", " ").capitalize()
 
 
 class NotificationRuleAdminForm(forms.ModelForm):
-    def clean(self) -> Dict[str, Any]:
+    def clean(self) -> dict[str, Any]:
         cleaned_data = super().clean()
         _validate_not_same_options_chosen(
             cleaned_data,
@@ -140,7 +139,7 @@ def _validate_not_same_options_chosen(
         )
 
 
-def _get_multiselect_display(value: Any, choices: List[Tuple[Any, str]]) -> str:
+def _get_multiselect_display(value: Any, choices: list[tuple[Any, str]]) -> str:
     for choice, text in choices:
         if str(choice) == str(value):
             return text
@@ -211,7 +210,7 @@ class NotificationRuleAdmin(admin.ModelAdmin):
     )
 
     @admin.display(ordering="scheduled time")
-    def _time(self, obj) -> Optional[str]:
+    def _time(self, obj) -> str | None:
         if obj.scheduled_time is None:
             return None
         return obj.get_scheduled_time_display()
@@ -246,7 +245,10 @@ class NotificationRuleAdmin(admin.ModelAdmin):
         ]:
             func(clauses, obj, field, choices)
 
-        return mark_safe("<br>".join(clauses)) if clauses else ""
+        if not clauses:
+            return ""
+        # names come from ESI or are constants, not from user input
+        return mark_safe("<br>".join(clauses))  # noqa: S308
 
     def _add_to_clauses_1(self, clauses, obj, field, choices):
         if getattr(obj, field):
@@ -365,6 +367,7 @@ class ScheduledNotificationAdmin(admin.ModelAdmin):
 
 class StagingSystemAdminForm(forms.ModelForm):
     def __init__(self, *args, **kwargs):
+        """Make the solar system mandatory, although the model allows null."""
         super().__init__(*args, **kwargs)
         self.fields["eve_solar_system"].required = True
 
