@@ -3,7 +3,9 @@ from http import HTTPStatus
 from unittest.mock import Mock, patch
 
 from django.contrib.auth.models import User
+from django.db import connection
 from django.http import HttpResponse
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils.timezone import now
 
@@ -231,6 +233,82 @@ class TestTimerListData(NoSocketsTestCase):
         # then
         self.assertSetEqual(json_response_pks(response), {timer.id})
 
+    def test_should_not_need_more_queries_for_more_timers(self):
+        # given
+        staging_system = StagingSystemFactory()
+        url = reverse(self.view_name, args=["current"])
+        data = {"staging": staging_system.pk}
+        self.client.force_login(UserWithAccessFactory())
+        DistancesFromStagingFactory(timer=TimerFactory(), staging_system=staging_system)
+        with CaptureQueriesContext(connection) as queries_one_timer:
+            self.client.get(url, data=data)
+        for _ in range(3):
+            DistancesFromStagingFactory(
+                timer=TimerFactory(), staging_system=staging_system
+            )
+
+        # when
+        with CaptureQueriesContext(connection) as queries_many_timers:
+            response = self.client.get(url, data=data)
+
+        # then
+        self.assertEqual(len(json_response_pks(response)), 4)
+        self.assertEqual(len(queries_many_timers), len(queries_one_timer))
+
+    def test_should_return_timers_without_solar_system(self):
+        # given
+        timer_1 = TimerFactory(eve_solar_system=None, location_details="Near the star")
+        timer_2 = TimerFactory()
+        self.client.force_login(UserWithAccessFactory())
+
+        # when
+        response = self.client.get(reverse(self.view_name, args=["current"]))
+
+        # then
+        self.assertEqual(response.status_code, HTTPStatus.OK)
+        self.assertSetEqual(json_response_pks(response), {timer_1.id, timer_2.id})
+        obj = json_response_to_dict(response)[timer_1.id]
+        self.assertEqual(obj["location"], "(unknown)<br><em>Near the star</em>")
+        self.assertEqual(obj["system_name"], "")
+        self.assertEqual(obj["region_name"], "")
+
+    def test_should_escape_names_as_they_are_inserted_into_the_page_as_html(self):
+        # given
+        name = '"><img src=x onerror="alert(1)">'
+        user = UserWithAccessFactory()
+        corporation = user.profile.main_character.corporation
+        corporation.corporation_name = name
+        corporation.save()
+        solar_system = EveSolarSystemFactory(
+            name=name, eve_constellation__eve_region__name=name
+        )
+        timer = TimerFactory(
+            eve_corporation=corporation,
+            eve_solar_system=solar_system,
+            owner_name=name,
+            structure_type=CitadelTypeFactory(name=name),
+            visibility=Timer.Visibility.CORPORATION,
+        )
+        self.client.force_login(user)
+
+        # when
+        response = self.client.get(reverse(self.view_name, args=["current"]))
+
+        # then
+        obj = json_response_to_dict(response)[timer.id]
+        for column in (
+            "owner_name",
+            "region_name",
+            "structure_type_name",
+            "system_name",
+            "visibility",
+        ):
+            with self.subTest(column=column):
+                self.assertEqual(
+                    obj[column],
+                    "&quot;&gt;&lt;img src=x onerror=&quot;alert(1)&quot;&gt;",
+                )
+
     def test_should_not_give_access_without_basic_permission(self):
         # given
         TimerFactory()
@@ -455,6 +533,18 @@ class TestEditRemoveTimerView(NoSocketsTestCase):
             "structure_name": "Hacked Name",
         }
 
+    def test_should_show_edit_form_for_timer_without_solar_system(self):
+        # given
+        timer = TimerFactory(structure_name="Alpha", eve_solar_system=None)
+        self.client.force_login(UserWithManageFactory())
+
+        # when
+        response = self.client.get(reverse("structuretimers:edit", args=[timer.pk]))
+
+        # then
+        self.assertEqual(response.status_code, HTTPStatus.OK)
+        self.assertContains(response, "Alpha")
+
     def test_should_not_allow_unauthorized_user_to_delete_timer(self):
         # given
         timer = TimerFactory()
@@ -516,6 +606,159 @@ class TestEditRemoveTimerView(NoSocketsTestCase):
         self.assertEqual(response.status_code, HTTPStatus.FOUND)
         timer.refresh_from_db()
         self.assertEqual(timer.structure_name, "Hacked Name")
+
+    @patch(
+        "structuretimers.models._task_calc_timer_distances_for_all_staging_systems",
+        Mock(),
+    )
+    @patch("structuretimers.models._task_schedule_notifications_for_timer", Mock())
+    def test_should_keep_owner_when_manager_edits_timer(self):
+        # given
+        owner = UserWithCreateFactory()
+        owner_character = owner.profile.main_character
+        timer = TimerFactory(
+            user=owner,
+            eve_character=owner_character,
+            eve_corporation=owner_character.corporation,
+            eve_alliance=owner_character.alliance,
+        )
+        self.client.force_login(UserWithManageFactory())
+
+        # when
+        response = self.client.post(
+            reverse("structuretimers:edit", args=[timer.pk]),
+            data=self._edit_form_data(timer),
+        )
+
+        # then
+        self.assertEqual(response.status_code, HTTPStatus.FOUND)
+        timer.refresh_from_db()
+        self.assertEqual(timer.structure_name, "Hacked Name")
+        self.assertEqual(timer.user, owner)
+        self.assertEqual(timer.eve_character, owner_character)
+        self.assertEqual(timer.eve_corporation, owner_character.corporation)
+        self.assertEqual(timer.eve_alliance, owner_character.alliance)
+
+
+class TestCopyTimerView(NoSocketsTestCase):
+    view_name = "structuretimers:copy"
+
+    def _copy_form_data(self, timer: Timer) -> dict:
+        return {
+            "eve_solar_system_2": str(timer.eve_solar_system_id),
+            "structure_type_2": str(timer.structure_type_id),
+            "timer_type": Timer.Type.ARMOR,
+            "objective": Timer.Objective.UNDEFINED,
+            "visibility": Timer.Visibility.UNRESTRICTED,
+            "days_left": 1,
+            "hours_left": 2,
+            "minutes_left": 3,
+        }
+
+    def test_should_show_copy_form_for_visible_timer(self):
+        # given
+        timer = TimerFactory(structure_name="Alpha")
+        self.client.force_login(UserWithCreateFactory())
+
+        # when
+        response = self.client.get(reverse(self.view_name, args=[timer.pk]))
+
+        # then
+        self.assertEqual(response.status_code, HTTPStatus.OK)
+        self.assertContains(response, "Alpha")
+
+    def test_should_show_copy_form_for_timer_without_solar_system(self):
+        # given
+        timer = TimerFactory(structure_name="Alpha", eve_solar_system=None)
+        self.client.force_login(UserWithCreateFactory())
+
+        # when
+        response = self.client.get(reverse(self.view_name, args=[timer.pk]))
+
+        # then
+        self.assertEqual(response.status_code, HTTPStatus.OK)
+        self.assertContains(response, "Alpha")
+
+    def test_should_not_show_opsec_timer_without_opsec_access(self):
+        # given
+        timer = TimerFactory(is_opsec=True)
+        self.client.force_login(UserWithCreateFactory())
+
+        # when
+        response = self.client.get(reverse(self.view_name, args=[timer.pk]))
+
+        # then
+        self.assertEqual(response.status_code, HTTPStatus.NOT_FOUND)
+
+    def test_should_not_show_timer_restricted_to_other_corporation(self):
+        # given
+        timer = TimerFactory(
+            visibility=Timer.Visibility.CORPORATION,
+            eve_corporation=EveCorporationInfoFactory(),
+        )
+        self.client.force_login(UserWithCreateFactory())
+
+        # when
+        response = self.client.get(reverse(self.view_name, args=[timer.pk]))
+
+        # then
+        self.assertEqual(response.status_code, HTTPStatus.NOT_FOUND)
+
+    @patch(
+        "structuretimers.models._task_calc_timer_distances_for_all_staging_systems",
+        Mock(),
+    )
+    @patch("structuretimers.models._task_schedule_notifications_for_timer", Mock())
+    def test_should_not_copy_opsec_timer_without_opsec_access(self):
+        # given
+        timer = TimerFactory(is_opsec=True)
+        self.client.force_login(UserWithCreateFactory())
+
+        # when
+        response = self.client.post(
+            reverse(self.view_name, args=[timer.pk]), data=self._copy_form_data(timer)
+        )
+
+        # then
+        self.assertEqual(response.status_code, HTTPStatus.NOT_FOUND)
+        self.assertEqual(Timer.objects.count(), 1)
+
+    @patch(
+        "structuretimers.models._task_calc_timer_distances_for_all_staging_systems",
+        Mock(),
+    )
+    @patch("structuretimers.models._task_schedule_notifications_for_timer", Mock())
+    def test_should_make_copier_the_owner_of_the_copy(self):
+        # given
+        owner = UserWithCreateFactory()
+        owner_character = owner.profile.main_character
+        timer = TimerFactory(
+            user=owner,
+            eve_character=owner_character,
+            eve_corporation=owner_character.corporation,
+            eve_alliance=owner_character.alliance,
+        )
+        copier = UserWithCreateFactory()
+        self.client.force_login(copier)
+
+        # when
+        response = self.client.post(
+            reverse(self.view_name, args=[timer.pk]), data=self._copy_form_data(timer)
+        )
+
+        # then
+        self.assertEqual(response.status_code, HTTPStatus.FOUND)
+        copy = Timer.objects.exclude(pk=timer.pk).get()
+        copier_character = copier.profile.main_character
+        self.assertEqual(copy.user, copier)
+        self.assertEqual(copy.eve_character, copier_character)
+        self.assertEqual(copy.eve_corporation, copier_character.corporation)
+        self.assertEqual(copy.eve_alliance, copier_character.alliance)
+        timer.refresh_from_db()
+        self.assertEqual(timer.user, owner)
+        self.assertEqual(timer.eve_character, owner_character)
+        self.assertEqual(timer.eve_corporation, owner_character.corporation)
+        self.assertEqual(timer.eve_alliance, owner_character.alliance)
 
 
 class TestSelect2Views_StructureTypes(NoSocketsTestCase):

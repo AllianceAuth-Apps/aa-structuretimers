@@ -11,7 +11,7 @@ from django.core.exceptions import PermissionDenied
 from django.shortcuts import get_object_or_404
 from django.template.loader import render_to_string
 from django.urls import reverse
-from django.utils.html import format_html, format_html_join
+from django.utils.html import escape, format_html, format_html_join
 from django.utils.safestring import mark_safe
 from django.utils.timezone import now
 from django.utils.translation import gettext as _
@@ -123,9 +123,15 @@ class TimerListDataView(
     def get_data(self, context):  # noqa: ARG002
         data = []
         timers: Iterable[Timer] = self.object_list
+        distances_map = self._fetch_distances_map()
         for timer in timers:
-            location = self._calc_location_for_timer(timer)
-            distances, distance_text = self._calc_distance_for_timer(timer)
+            solar_system = timer.eve_solar_system
+            system_name = solar_system.name if solar_system else ""
+            region_name = (
+                solar_system.eve_constellation.eve_region.name if solar_system else ""
+            )
+            location = self._calc_location_for_timer(timer, system_name, region_name)
+            distances = distances_map.get(timer.id)
             structure = self._calc_structure_for_timer(timer)
             is_restricted, objective = self._calc_objective(timer)
             owner_name, name = self._calc_owner_name(timer)
@@ -142,7 +148,7 @@ class TimerListDataView(
                     "owner": objective,
                     # "creator": creator,
                     "distance": {
-                        "display": distance_text,
+                        "display": self._calc_distance_text(distances),
                         "sort": distances_light_years,
                     },
                     "distance_light_years": distances_light_years,
@@ -150,11 +156,12 @@ class TimerListDataView(
                     "actions": self._get_data_actions(timer),
                     "timer_type_name": timer.get_timer_type_display(),
                     "objective_name": timer.get_objective_display(),
-                    "system_name": timer.eve_solar_system.name,
-                    "region_name": timer.eve_solar_system.eve_constellation.eve_region.name,
-                    "structure_type_name": timer.structure_type.name,
-                    "owner_name": owner_name,
-                    "visibility": visibility,
+                    # DataTables inserts these into the page as HTML
+                    "system_name": escape(system_name),
+                    "region_name": escape(region_name),
+                    "structure_type_name": escape(timer.structure_type.name),
+                    "owner_name": escape(owner_name),
+                    "visibility": escape(visibility),
                     "opsec_str": yesno_str(timer.is_opsec),
                     "is_opsec": timer.is_opsec,
                     "is_passed": timer.date < now() if timer.date else None,
@@ -232,46 +239,43 @@ class TimerListDataView(
         return render_to_string("structuretimers/partials/structure_box.html", context)
 
     @staticmethod
-    def _calc_location_for_timer(timer: Timer):
-        location = link_html(
-            dotlan.solar_system_url(timer.eve_solar_system.name),
-            timer.eve_solar_system.name,
-        )
+    def _calc_location_for_timer(timer: Timer, system_name: str, region_name: str):
+        if system_name:
+            location = link_html(dotlan.solar_system_url(system_name), system_name)
+        else:
+            location = format_html("{}", "(unknown)")
         if timer.location_details:
             location += format_html("<br><em>{}</em>", timer.location_details)
 
-        location += format_html(
-            "<br>{}", timer.eve_solar_system.eve_constellation.eve_region.name
-        )
+        if region_name:
+            location += format_html("<br>{}", region_name)
         return location
 
-    def _calc_distance_for_timer(self, timer: Timer):
+    def _fetch_distances_map(self) -> dict[int, DistancesFromStaging]:
+        """Return distances from the selected staging system by timer ID."""
         staging_system_pk = self.request.GET.get("staging")
-        if staging_system_pk:
-            distances_map = {
-                obj.timer_id: obj
-                for obj in DistancesFromStaging.objects.filter(
-                    staging_system__pk=staging_system_pk
-                ).all()
-            }
-        else:
-            distances_map = {}
-        try:
-            distances = distances_map[timer.id]
-        except KeyError:
-            distance_text = "?"
-            distances = None
-        else:
-            light_years_text = (
-                f"{math.ceil(distances.light_years * 10) / 10} ly"
-                if distances.light_years is not None
-                else "N/A"
+        if not staging_system_pk:
+            return {}
+        return {
+            obj.timer_id: obj
+            for obj in DistancesFromStaging.objects.filter(
+                staging_system__pk=staging_system_pk
             )
-            jumps_text = (
-                f"{distances.jumps} jumps" if distances.jumps is not None else "N/A"
-            )
-            distance_text = format_html("{}<br>{}", light_years_text, jumps_text)
-        return distances, distance_text
+        }
+
+    @staticmethod
+    def _calc_distance_text(distances: DistancesFromStaging | None) -> str:
+        if not distances:
+            return "?"
+        light_years_text = (
+            f"{math.ceil(distances.light_years * 10) / 10} ly"
+            if distances.light_years is not None
+            else "N/A"
+        )
+        jumps_text = (
+            f"{distances.jumps} jumps" if distances.jumps is not None else "N/A"
+        )
+        return format_html("{}<br>{}", light_years_text, jumps_text)
 
     def _get_data_actions(self, timer: Timer):
         actions = ""
@@ -422,7 +426,9 @@ class EditTimerView(EditTimerMixin, TimerManagementView, AddUpdateMixin, UpdateV
 class CopyTimerView(CreateTimerView):
     def get_form_kwargs(self):
         kwargs = super().get_form_kwargs()
-        old_obj = get_object_or_404(Timer, pk=self.kwargs["pk"])
+        old_obj = get_object_or_404(
+            Timer.objects.visible_to_user(self.request.user), pk=self.kwargs["pk"]
+        )
         new_obj = deepcopy(old_obj)
         new_obj.pk = None
         new_obj.date = None

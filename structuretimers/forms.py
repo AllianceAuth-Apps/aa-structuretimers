@@ -122,22 +122,20 @@ class TimerForm(forms.ModelForm):
     def __init__(self, *args, **kwargs):
         """Accept the current user and preload the select2 choices when editing."""
         self.user = kwargs.pop("user", None)
-        if "instance" in kwargs and kwargs["instance"] is not None:
-            my_instance = kwargs["instance"]
-            self.is_new = False
-        else:
-            my_instance = None
-            self.is_new = True
+        my_instance = kwargs.get("instance")
+        # a copied timer comes as an unsaved instance
+        self.is_new = my_instance is None or my_instance.pk is None
 
         super().__init__(*args, **kwargs)
 
         if my_instance:
-            self.fields["eve_solar_system_2"].widget.choices = [
-                (
-                    str(my_instance.eve_solar_system_id),
-                    my_instance.eve_solar_system.name,
-                )
-            ]
+            if my_instance.eve_solar_system:
+                self.fields["eve_solar_system_2"].widget.choices = [
+                    (
+                        str(my_instance.eve_solar_system_id),
+                        my_instance.eve_solar_system.name,
+                    )
+                ]
             self.fields["structure_type_2"].widget.choices = [
                 (str(my_instance.structure_type_id), my_instance.structure_type.name)
             ]
@@ -241,7 +239,10 @@ class TimerForm(forms.ModelForm):
                 code="details_url_failed_to_load",
             ) from ex
 
-        image_type = puremagic.from_string(r.content, mime=True)
+        try:
+            image_type = puremagic.from_string(r.content, mime=True)
+        except (puremagic.PureError, ValueError):  # ValueError: empty content
+            image_type = None
         if image_type not in {"image/gif", "image/jpeg", "image/png"}:
             logger.warning(
                 "%s is not a valid image type for URL: %s",
@@ -307,7 +308,8 @@ class TimerForm(forms.ModelForm):
             future_time = dt.timedelta(
                 days=days_left, hours=hours_left, minutes=minutes_left
             )
-            current_time = now()
+            # The edit form has no seconds, so they would change the date on first edit
+            current_time = now().replace(second=0, microsecond=0)
             date = current_time + future_time
             logger.debug(
                 "Determined timer eve time is %s - current time %s, adding %s",
@@ -321,7 +323,8 @@ class TimerForm(forms.ModelForm):
 
         # structure type
         timer.structure_type_id = self.cleaned_data.get("structure_type_2")
-        timer.eve_solar_system_id = self.cleaned_data.get("eve_solar_system_2")
+        # must be an int or the timer would always look like its system has changed
+        timer.eve_solar_system_id = int(self.cleaned_data["eve_solar_system_2"])
 
         if commit:
             timer.save()

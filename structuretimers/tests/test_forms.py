@@ -1,3 +1,4 @@
+import datetime as dt
 from unittest.mock import Mock, patch
 
 from requests.exceptions import ConnectionError as NewConnectionError
@@ -269,6 +270,32 @@ class TestTimerFormIsValid(NoSocketsTestCase):
         # when / then
         self.assertFalse(form.is_valid())
 
+    @patch(FORMS_PATH + ".requests.get", spec=True)
+    def test_should_show_error_when_content_is_not_a_valid_image(self, mock_get):
+        cases = [
+            ("unidentifiable content", b"\x01\x02\x03\x04"),
+            ("empty content", b""),
+        ]
+        for name, content in cases:
+            with self.subTest(name=name):
+                # given
+                mock_get.return_value.content = content
+                form_data = create_form_data(
+                    days_left=0,
+                    hours_left=3,
+                    minutes_left=30,
+                    details_image_url="http://www.example.com/image.png",
+                )
+                form = TimerForm(data=form_data)
+                # when
+                result = form.is_valid()
+                # then
+                self.assertFalse(result)
+                self.assertIn(
+                    "URL does not point to a valid image file",
+                    str(form.errors["details_image_url"]),
+                )
+
     def test_should_allow_theft_timer_for_skyhook_only(self):
         cases = [
             ("skyhook", EveTypeId.ORBITAL_SKYHOOK.value, True),
@@ -314,6 +341,20 @@ class TestTimerFormSave(NoSocketsTestCase):
         timer = Timer.objects.first()
         self.assertEqual(timer.timer_type, Timer.Type.ARMOR)
         self.assertIsNotNone(timer.date)
+
+    def test_should_save_date_without_seconds_when_created_with_time_left(self):
+        # given
+        form_data = create_form_data(hours_left=1)
+        form = TimerForm(user=self.user, data=form_data)
+        current_time = dt.datetime(2026, 12, 20, 8, 47, 45, 611, tzinfo=dt.timezone.utc)
+        # when
+        with patch(FORMS_PATH + ".now", return_value=current_time):
+            form.save()
+        # then
+        timer = Timer.objects.first()
+        self.assertEqual(
+            timer.date, dt.datetime(2026, 12, 20, 9, 47, tzinfo=dt.timezone.utc)
+        )
 
     def test_should_create_new_preliminary_timer(self):
         # given

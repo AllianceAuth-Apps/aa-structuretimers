@@ -107,8 +107,11 @@ class NotificationRuleAdminForm(forms.ModelForm):
             "exclude_space_types",
             lambda x: _get_multiselect_display(x, Timer.SpaceType.choices),
         )
+        # fields that failed their own validation are missing in cleaned_data
+        trigger = cleaned_data.get("trigger")
         if (
-            cleaned_data["trigger"] == NotificationRule.Trigger.SCHEDULED_TIME_REACHED
+            trigger == NotificationRule.Trigger.SCHEDULED_TIME_REACHED
+            and "scheduled_time" in cleaned_data
             and cleaned_data["scheduled_time"] is None
         ):
             raise ValidationError(
@@ -120,7 +123,7 @@ class NotificationRuleAdminForm(forms.ModelForm):
                 }
             )
 
-        if cleaned_data["trigger"] == NotificationRule.Trigger.NEW_TIMER_CREATED:
+        if trigger == NotificationRule.Trigger.NEW_TIMER_CREATED:
             cleaned_data["scheduled_time"] = None
 
         return cleaned_data
@@ -129,6 +132,9 @@ class NotificationRuleAdminForm(forms.ModelForm):
 def _validate_not_same_options_chosen(
     cleaned_data, field_name_1, field_name_2, display_func=lambda x: x
 ) -> None:
+    if field_name_1 not in cleaned_data or field_name_2 not in cleaned_data:
+        return
+
     same_options = set(cleaned_data[field_name_1]).intersection(
         set(cleaned_data[field_name_2])
     )

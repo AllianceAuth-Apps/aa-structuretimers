@@ -234,6 +234,18 @@ class TestNotificationRule_IsMatchingTimer(NoSocketsTestCase):
         no_match: Timer = TimerFactory()
         self.assertFalse(rule.is_matching_timer(no_match))
 
+    def test_should_not_match_require_regions_without_solar_system(self):
+        # given
+        rule: NotificationRule = NotificationRuleFactory()
+        rule.require_regions.add(
+            EveSolarSystemLowSecFactory().eve_constellation.eve_region
+        )
+        timer: Timer = TimerFactory(eve_solar_system=None)
+        # when
+        result = rule.is_matching_timer(timer)
+        # then
+        self.assertIs(result, False)
+
     def test_should_match_exclude_regions(self):
         solar_system = EveSolarSystemLowSecFactory()
         rule: NotificationRule = NotificationRuleFactory()
@@ -244,6 +256,18 @@ class TestNotificationRule_IsMatchingTimer(NoSocketsTestCase):
 
         no_match: Timer = TimerFactory(eve_solar_system=solar_system)
         self.assertFalse(rule.is_matching_timer(no_match))
+
+    def test_should_match_exclude_regions_without_solar_system(self):
+        # given
+        rule: NotificationRule = NotificationRuleFactory()
+        rule.exclude_regions.add(
+            EveSolarSystemLowSecFactory().eve_constellation.eve_region
+        )
+        timer: Timer = TimerFactory(eve_solar_system=None)
+        # when
+        result = rule.is_matching_timer(timer)
+        # then
+        self.assertIs(result, True)
 
     def test_should_match_require_space_types(self):
         rule = NotificationRuleFactory(require_space_types=[Timer.SpaceType.LOW_SEC])

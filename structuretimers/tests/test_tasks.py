@@ -5,10 +5,12 @@ from celery import Task
 
 from django.test import TestCase, TransactionTestCase
 from django.utils.timezone import now
+from esi.exceptions import ESIErrorLimitException
 
 from structuretimers.models import NotificationRule, ScheduledNotification, Timer
 from structuretimers.tasks import (
     calc_timer_distances_for_all_staging_systems,
+    calc_timer_distances_for_staging_system,
     dispatch_scheduled_notifications,
     housekeeping,
     notify_about_new_timer,
@@ -19,6 +21,7 @@ from structuretimers.tasks import (
 )
 from structuretimers.tests.testdata.factory import (
     DiscordWebhookFactory,
+    DistancesFromStagingFactory,
     NotificationRuleFactory,
     ScheduledNotificationFactory,
     StagingSystemFactory,
@@ -170,6 +173,80 @@ class TestScheduleNotificationForTimer(TestCase):
 
         # then
         self.assertFalse(mock_send_notification_for_timer.apply_async.called)
+
+    def test_should_keep_due_notification_when_rule_still_matches(
+        self, mock_send_notification, mock_send_notification_for_timer
+    ):
+        # given
+        timer = TimerFactory(date=now() + dt.timedelta(minutes=30))
+        notification = ScheduledNotificationFactory(
+            timer=timer,
+            notification_rule=NotificationRuleFactory(
+                scheduled_time=NotificationRule.MINUTES_60
+            ),
+            timer_date=timer.date,
+            notification_date=timer.date - dt.timedelta(minutes=60),
+        )
+        timer.is_important = True
+
+        # when
+        with patch(
+            "structuretimers.models._task_schedule_notifications_for_timer"
+        ) as mock_task:
+            timer.save()
+            _, kwargs = mock_task.return_value.apply_async.call_args
+            schedule_notifications_for_timer(**kwargs["kwargs"])
+
+        # then
+        self.assertTrue(
+            timer.scheduled_notifications.filter(pk=notification.pk).exists()
+        )
+
+    def test_should_remove_notifications_when_rule_no_longer_matches(
+        self, mock_send_notification, mock_send_notification_for_timer
+    ):
+        # given
+        timer = TimerFactory(is_opsec=True)
+        ScheduledNotificationFactory(
+            timer=timer,
+            notification_rule=NotificationRuleFactory(
+                is_opsec=NotificationRule.Clause.EXCLUDED
+            ),
+            timer_date=timer.date,
+        )
+
+        # when
+        schedule_notifications_for_timer(timer_pk=timer.pk, skip_due=True)
+
+        # then
+        self.assertFalse(timer.scheduled_notifications.exists())
+
+    def test_should_schedule_due_notifications_unless_skipped(
+        self, mock_send_notification, mock_send_notification_for_timer
+    ):
+        cases = [
+            ("due is skipped", 30, {"skip_due": True}, False),
+            ("due is scheduled by default", 30, {}, True),
+            ("upcoming is scheduled", 90, {"skip_due": True}, True),
+        ]
+        for name, minutes_left, kwargs, expected in cases:
+            with self.subTest(name):
+                # given
+                timer = TimerFactory(date=now() + dt.timedelta(minutes=minutes_left))
+                rule = NotificationRuleFactory(
+                    scheduled_time=NotificationRule.MINUTES_60
+                )
+
+                # when
+                schedule_notifications_for_timer(timer_pk=timer.pk, **kwargs)
+
+                # then
+                self.assertEqual(
+                    timer.scheduled_notifications.filter(
+                        notification_rule=rule
+                    ).exists(),
+                    expected,
+                )
 
 
 @patch(MODULE_PATH + ".send_scheduled_notification", spec=True)
@@ -376,6 +453,35 @@ class TestSendScheduledNotification(TransactionTestCase):
         _, kwargs = mock_send_notification.call_args
         self.assertIn("has already elapsed", kwargs["content"])
 
+    def test_should_only_send_when_timer_still_matches_rule(
+        self, mock_send_messages_for_webhook
+    ):
+        for is_opsec, expected in [(True, False), (False, True)]:
+            with self.subTest(is_opsec=is_opsec):
+                # given
+                mock_send_messages_for_webhook.reset_mock()
+                rule = NotificationRuleFactory(
+                    is_opsec=NotificationRule.Clause.EXCLUDED
+                )
+                timer = TimerFactory(
+                    date=now() + dt.timedelta(minutes=10), is_opsec=is_opsec
+                )
+                scheduled_notification = ScheduledNotificationFactory(
+                    timer=timer, notification_rule=rule, timer_date=timer.date
+                )
+                mock_task = Mock(spec=Task)
+                mock_task.request.id = "my-id-123"
+
+                # when
+                send_scheduled_notification.__wrapped__.__func__(
+                    mock_task, scheduled_notification_pk=scheduled_notification.pk
+                )
+
+                # then
+                self.assertEqual(
+                    mock_send_messages_for_webhook.apply_async.called, expected
+                )
+
     def test_discard_notification_when_rule_disabled(
         self, mock_send_messages_for_webhook
     ):
@@ -566,3 +672,53 @@ class TestTimerDistancesForAllStagingSystems(TestCase):
         self.assertEqual(
             mock_calc_timer_distances_for_staging_system.apply_async.call_count, 1
         )
+
+
+@patch("structuretimers.models.EveSolarSystem.jumps_to", spec=True)
+@patch("structuretimers.models.EveSolarSystem.distance_to", spec=True)
+class TestTimerDistancesForStagingSystem(TestCase):
+    def test_should_calculate_distances_that_were_never_filled(
+        self, mock_distance_to, mock_jumps_to
+    ):
+        # given
+        mock_distance_to.return_value = 1e16
+        mock_jumps_to.return_value = 4
+        obj = DistancesFromStagingFactory(light_years=None, jumps=None)
+
+        # when
+        calc_timer_distances_for_staging_system(obj.timer.pk, obj.staging_system.pk)
+
+        # then
+        obj.refresh_from_db()
+        self.assertIsNotNone(obj.light_years)
+        self.assertEqual(obj.jumps, 4)
+
+    def test_should_not_calculate_existing_distances_again(
+        self, mock_distance_to, mock_jumps_to
+    ):
+        # given
+        obj = DistancesFromStagingFactory(light_years=1.5, jumps=2)
+
+        # when
+        calc_timer_distances_for_staging_system(obj.timer.pk, obj.staging_system.pk)
+
+        # then
+        self.assertFalse(mock_jumps_to.called)
+        obj.refresh_from_db()
+        self.assertEqual(obj.jumps, 2)
+
+    def test_should_retry_when_rate_limit_is_hit(self, mock_distance_to, mock_jumps_to):
+        # given
+        mock_distance_to.return_value = 1e16
+        mock_jumps_to.side_effect = [ESIErrorLimitException(reset=30), 4]
+        timer = TimerFactory()
+        staging_system = StagingSystemFactory()
+
+        # when
+        calc_timer_distances_for_staging_system.apply(
+            kwargs={"timer_pk": timer.pk, "staging_system_pk": staging_system.pk}
+        )
+
+        # then
+        self.assertEqual(mock_jumps_to.call_count, 2)
+        self.assertEqual(timer.distances.get().jumps, 4)

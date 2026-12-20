@@ -11,6 +11,10 @@ from django.utils.timezone import now
 from eveuniverse.models import EveSolarSystem
 
 from app_utils.json import JSONDateTimeDecoder
+from app_utils.testdata_factories import (
+    EveAllianceInfoFactory,
+    EveCorporationInfoFactory,
+)
 from app_utils.testing import NoSocketsTestCase
 
 from structuretimers import __title__
@@ -120,17 +124,67 @@ class TestTimer_ScheduleNotificationsOnSave(NoSocketsTestCase):
             _, kwargs = mock_schedule_notifications.return_value.apply_async.call_args
             self.assertEqual(kwargs["kwargs"]["timer_pk"], timer.pk)
 
-    def test_dont_schedule_notifications_else(self):
-        timer = TimerFactory(
-            date=now() + dt.timedelta(hours=4),
-        )
+    def test_should_update_notifications_when_field_used_by_rules_changed(self):
+        cases = [
+            ("date", now() + dt.timedelta(hours=3), False),
+            ("eve_alliance", EveAllianceInfoFactory(), True),
+            ("eve_corporation", EveCorporationInfoFactory(), True),
+            ("eve_solar_system", EveSolarSystemFactory(), True),
+            ("is_important", True, True),
+            ("is_opsec", True, True),
+            ("objective", Timer.Objective.HOSTILE, True),
+            ("timer_type", Timer.Type.HULL, True),
+            ("visibility", Timer.Visibility.CORPORATION, True),
+        ]
+        for field_name, value, skip_due in cases:
+            with self.subTest(field=field_name):
+                # given
+                timer = TimerFactory(
+                    date=now() + dt.timedelta(hours=4),
+                    objective=Timer.Objective.FRIENDLY,
+                    timer_type=Timer.Type.ARMOR,
+                )
+                ScheduledNotificationFactory(
+                    notification_rule=NotificationRuleFactory(), timer=timer
+                )
+                setattr(timer, field_name, value)
 
+                # when
+                with patch(
+                    MODULE_PATH + "._task_schedule_notifications_for_timer"
+                ) as mock_schedule_notifications:
+                    timer.save()
+
+                # then
+                is_kept = timer.scheduled_notifications.exists()
+                self.assertEqual(is_kept, field_name != "date")
+                mock_apply = mock_schedule_notifications.return_value.apply_async
+                self.assertEqual(mock_apply.call_count, 1)
+                _, kwargs = mock_apply.call_args
+                self.assertEqual(
+                    kwargs["kwargs"],
+                    {"timer_pk": timer.pk, "is_new": False, "skip_due": skip_due},
+                )
+
+    def test_should_keep_notifications_when_other_field_changed(self):
+        # given
+        timer = TimerFactory(date=now() + dt.timedelta(hours=4))
+        notification = ScheduledNotificationFactory(
+            notification_rule=NotificationRuleFactory(), timer=timer
+        )
+        timer.structure_name = "Some fancy name"
+
+        # when
         with patch(
             MODULE_PATH + "._task_schedule_notifications_for_timer"
         ) as mock_schedule_notifications:
-            timer.date = now() + dt.timedelta(hours=3)
-            timer.structure_name = "Some fancy name"
-            self.assertFalse(mock_schedule_notifications.called)
+            timer.save()
+
+        # then
+        self.assertFalse(mock_schedule_notifications.called)
+        self.assertTrue(
+            timer.scheduled_notifications.filter(pk=notification.pk).exists()
+        )
 
     @patch(MODULE_PATH + "._task_schedule_notifications_for_timer")
     def test_dont_schedule_notifications_for_new_preliminary_timers(
@@ -760,3 +814,23 @@ class TestDistancesFromStaging_Calculate(NoSocketsTestCase):
         # then
         self.assertIsNone(distances.light_years)
         self.assertIsNone(distances.jumps)
+
+    def test_should_not_calculate_distances_when_timer_has_no_solar_system(
+        self, mock_distance_to, mock_jumps_to
+    ):
+        # given
+        mock_distance_to.return_value = None
+        mock_jumps_to.return_value = None
+        distances = DistancesFromStagingFactory(
+            timer=TimerFactory(eve_solar_system=None),
+            staging_system=StagingSystemFactory(),
+            light_years=None,
+            jumps=None,
+        )
+        # when
+        distances.calculate()
+        # then
+        self.assertIsNone(distances.light_years)
+        self.assertIsNone(distances.jumps)
+        # the real method crashes when called without a destination
+        mock_jumps_to.assert_not_called()

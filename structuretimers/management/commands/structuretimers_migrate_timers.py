@@ -181,7 +181,7 @@ class Command(BaseCommand):
 
 def _auth_timer_str(timer: AuthTimer) -> str:
     eve_time = timer.eve_time.strftime(DATETIME_FORMAT)
-    timer_type = AuthTimer.TimerType(timer.timer_type).label
+    timer_type = timer.get_timer_type_display()
     location = timer.system
     if timer.planet_moon:
         location += f" - {timer.planet_moon}"

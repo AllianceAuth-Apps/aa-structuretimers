@@ -475,12 +475,24 @@ class Timer(models.Model):
 
     objects = TimerManager()
 
+    # Fields that decide whether a notification rule matches a timer
+    _RULE_FIELDS = (
+        "eve_alliance_id",
+        "eve_corporation_id",
+        "eve_solar_system_id",
+        "is_important",
+        "is_opsec",
+        "objective",
+        "timer_type",
+        "visibility",
+    )
+
     def __init__(self, *args, **kwargs):
         """Remember original values to detect changes on save."""
         super().__init__(*args, **kwargs)
         self._original_eve_solar_system_id = self.eve_solar_system_id
         self._original_date = self.date
-        self._original_timer_type = self.timer_type
+        self._original_rule_values = self._rule_values()
 
     def __str__(self):
         if self.timer_type != Timer.Type.PRELIMINARY and self.date:
@@ -543,6 +555,9 @@ class Timer(models.Model):
             self.Objective.UNDEFINED: "secondary",
         }
         return label_types_map.get(self.objective, "secondary")
+
+    def _rule_values(self) -> tuple:
+        return tuple(getattr(self, name) for name in self._RULE_FIELDS)
 
     def schedule_notification(self, notification_rule: "NotificationRule"):
         """Schedule a notification for this timer."""
@@ -635,13 +650,9 @@ def handle_timer_save(
     created: bool,
     **kwargs,
 ):
-    """Update timer distances from staging and schedule notifications as needed
-    after a timer was saved.
+    """Update timer distances from staging and recreate scheduled notifications
+    as needed after a timer was saved.
     """
-    schedule_notifications = (
-        STRUCTURETIMERS_NOTIFICATIONS_ENABLED
-        and instance.timer_type != Timer.Type.PRELIMINARY
-    )
     date_changed = instance.date != instance._original_date
     needs_recalc = (
         created
@@ -653,14 +664,24 @@ def handle_timer_save(
         _task_calc_timer_distances_for_all_staging_systems().apply_async(
             args=[instance.pk], priority=4
         )
-    if (
-        instance.timer_type == Timer.Type.PRELIMINARY
-        and instance._original_timer_type != Timer.Type.PRELIMINARY
-    ):
+
+    rule_values_changed = instance._rule_values() != instance._original_rule_values
+    if not created and not date_changed and not rule_values_changed:
+        return
+
+    # Other outdated notifications are removed by the task
+    is_preliminary = instance.timer_type == Timer.Type.PRELIMINARY
+    if date_changed or is_preliminary:
         instance.scheduled_notifications.all().delete()
-    if schedule_notifications and (created or date_changed):
+
+    if STRUCTURETIMERS_NOTIFICATIONS_ENABLED and instance.date and not is_preliminary:
         _task_schedule_notifications_for_timer().apply_async(
-            kwargs={"timer_pk": instance.pk, "is_new": created}, priority=3
+            kwargs={
+                "timer_pk": instance.pk,
+                "is_new": created,
+                "skip_due": not created and not date_changed,
+            },
+            priority=3,
         )
 
 
@@ -931,8 +952,8 @@ class NotificationRule(models.Model):
         if is_matching and self.exclude_alliances.exists():
             is_matching = timer.eve_alliance not in self.exclude_alliances.all()
 
-        if is_matching and timer.eve_solar_system and self.require_regions.exists():
-            is_matching = (
+        if is_matching and self.require_regions.exists():
+            is_matching = bool(timer.eve_solar_system) and (
                 timer.eve_solar_system.eve_constellation.eve_region
                 in self.require_regions.all()
             )
@@ -1069,7 +1090,7 @@ class DistancesFromStaging(models.Model):
 
     def calculate(self):
         """Calculate all distances."""
-        if self.staging_system.eve_solar_system:
+        if self.staging_system.eve_solar_system and self.timer.eve_solar_system:
             self.light_years = meters_to_ly(
                 self.staging_system.eve_solar_system.distance_to(
                     self.timer.eve_solar_system
