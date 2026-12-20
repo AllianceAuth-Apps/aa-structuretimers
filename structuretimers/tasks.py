@@ -133,8 +133,9 @@ def notify_about_new_timer(timer_pk: int, notification_rule_pk: int) -> None:
     if not notification_rule.is_enabled or not notification_rule.webhook.is_enabled:
         return
 
-    author_text = f" by **{timer.eve_character}**" if timer.eve_character else ""
-    content = f"New timer added{author_text}:"
+    author_text = f" by {timer.eve_character}" if timer.eve_character else ""
+    system_text = timer.eve_solar_system or "?"
+    content = f"New timer added for {system_text}{author_text}:"
     timer.send_notification(
         webhook=notification_rule.webhook,
         content=notification_rule.prepend_ping_text(content),
