@@ -41,6 +41,15 @@ function localTimeOutputHtml(date) {
     return moment(date).format("ddd @ LT") + "<br>" + dateToCountdownStr(date);
 }
 
+/* render the local time column.
+Sorting uses the date, because the shown text starts with the weekday. */
+function renderLocalTime(data, type) {
+    if (type === "sort") {
+        return data;
+    }
+    return localTimeOutputHtml(data);
+}
+
 /* mark the table row of a passed or important timer */
 function markTimerRow(row, data) {
     if (data["is_passed"]) {
@@ -223,9 +232,7 @@ $(document).ready(function () {
         },
         {
             data: "local_time",
-            render: function (data, type, row) {
-                return localTimeOutputHtml(data);
-            },
+            render: renderLocalTime,
         },
         { data: "location" },
         {

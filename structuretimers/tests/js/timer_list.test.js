@@ -292,6 +292,34 @@ describe("localTimeOutputHtml", () => {
     });
 });
 
+describe("renderLocalTime", () => {
+    test("should sort timers by their time", () => {
+        // given
+        const ctx = loadTimerListJs();
+        const monday = "2026-12-21T10:00:00+00:00";
+        const tuesday = "2026-12-22T10:00:00+00:00";
+        const friday = "2026-12-25T10:00:00+00:00";
+        // when
+        const result = [tuesday, friday, monday].map((date) =>
+            ctx.renderLocalTime(date, "sort")
+        );
+        // then
+        assert.deepEqual(result.toSorted(), [monday, tuesday, friday]);
+    });
+
+    test("should show the local time and countdown", () => {
+        // given
+        const ctx = loadTimerListJs();
+        // when
+        const result = ctx.renderLocalTime("2026-12-20T11:30:00Z", "display");
+        // then
+        assert.equal(
+            result,
+            "2026-12-20T11:30:00.000Z as ddd @ LT<br>1h 0m"
+        );
+    });
+});
+
 describe("updateClock", () => {
     test("should show the current EVE time", () => {
         // given
