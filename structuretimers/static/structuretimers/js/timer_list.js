@@ -21,10 +21,6 @@ function durationToCountdownStr(duration) {
     );
 }
 
-function getCurrentEveTimeString() {
-    return moment().utc().format("dddd LL HH:mm:ss");
-}
-
 /* eve clock and timer countdown feature */
 function updateClock() {
     document.getElementById("current-time").innerHTML = moment()
@@ -131,32 +127,8 @@ function createFilterDropDown(
     return obj;
 }
 
-$(document).ready(function () {
-    /* retrieve generated data from HTML page */
-    const elem = document.getElementById("dataExport");
-    const listDataCurrentUrl = elem.getAttribute("data-listDataCurrentUrl");
-    const listDataPastUrl = elem.getAttribute("data-listDataPastUrl");
-    const listDataTargetUrl = elem.getAttribute("data-listDataTargetUrl");
-    const getTimerDataUrl = elem.getAttribute("data-getTimerDataUrl");
-    const titleSolarSystem = elem.getAttribute("data-titleSolarSystem");
-    const titleRegion = elem.getAttribute("data-titleRegion");
-    const titleStructureType = elem.getAttribute("data-titleStructureType");
-    const titleTimerType = elem.getAttribute("data-titleTimerType");
-    const titleObjective = elem.getAttribute("data-titleObjective");
-    const titleOwner = elem.getAttribute("data-titleOwner");
-    const titleVisibility = elem.getAttribute("data-titleVisibility");
-    const hasPermOPSEC = elem.getAttribute("data-hasPermOPSEC") == "True";
-    const dataTablesPageLength = Number(
-        elem.getAttribute("data-dataTablesPageLength")
-    );
-    const dataTablesPaging =
-        elem.getAttribute("data-dataTablesPaging") == "True";
-    const tabId = elem.getAttribute("data-tabId");
-
-    /* activate selected tab */
-    $('button[data-bs-target="#' + tabId + '"]').tab("show");
-
-    /* Update modal with requested timer */
+/* load the details of the timer of the clicked button into the details modal */
+function handleTimerDetailsModal(getTimerDataUrl) {
     $("#modalTimerDetails").on("show.bs.modal", function (event) {
         const timer_pk = $(event.relatedTarget).data("timerpk");
 
@@ -182,6 +154,45 @@ $(document).ready(function () {
             }
         );
     });
+}
+
+/* redraw the countdowns of all timers in the table, which have not passed */
+function updateTimers(table) {
+    table.rows().every(function () {
+        var d = this.data();
+        if (!d["is_passed"]) {
+            d["local_time"] = d["date"];
+            table.row(this).data(d);
+        }
+    });
+}
+
+$(document).ready(function () {
+    /* retrieve generated data from HTML page */
+    const elem = document.getElementById("dataExport");
+    const listDataCurrentUrl = elem.getAttribute("data-listDataCurrentUrl");
+    const listDataPastUrl = elem.getAttribute("data-listDataPastUrl");
+    const listDataTargetUrl = elem.getAttribute("data-listDataTargetUrl");
+    const getTimerDataUrl = elem.getAttribute("data-getTimerDataUrl");
+    const titleSolarSystem = elem.getAttribute("data-titleSolarSystem");
+    const titleRegion = elem.getAttribute("data-titleRegion");
+    const titleStructureType = elem.getAttribute("data-titleStructureType");
+    const titleTimerType = elem.getAttribute("data-titleTimerType");
+    const titleObjective = elem.getAttribute("data-titleObjective");
+    const titleOwner = elem.getAttribute("data-titleOwner");
+    const titleVisibility = elem.getAttribute("data-titleVisibility");
+    const hasPermOPSEC = elem.getAttribute("data-hasPermOPSEC") == "True";
+    const dataTablesPageLength = Number(
+        elem.getAttribute("data-dataTablesPageLength")
+    );
+    const dataTablesPaging =
+        elem.getAttribute("data-dataTablesPaging") == "True";
+    const tabId = elem.getAttribute("data-tabId");
+
+    /* activate selected tab */
+    $('button[data-bs-target="#' + tabId + '"]').tab("show");
+
+    handleTimerDetailsModal(getTimerDataUrl);
 
     /* build dataTables */
     let columns = [
@@ -336,19 +347,9 @@ $(document).ready(function () {
         createdRow: markTimerRow,
     });
 
-    function updateTimers() {
-        table_current.rows().every(function () {
-            var d = this.data();
-            if (!d["is_passed"]) {
-                d["local_time"] = d["date"];
-                table_current.row(this).data(d);
-            }
-        });
-    }
-
     function timedUpdate() {
         updateClock();
-        updateTimers();
+        updateTimers(table_current);
     }
 
     // Start timed updates
