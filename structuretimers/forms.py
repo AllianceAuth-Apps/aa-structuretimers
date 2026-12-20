@@ -322,7 +322,8 @@ class TimerForm(forms.ModelForm):
 
         # structure type
         timer.structure_type_id = self.cleaned_data.get("structure_type_2")
-        timer.eve_solar_system_id = self.cleaned_data.get("eve_solar_system_2")
+        # must be an int or the timer would always look like its system has changed
+        timer.eve_solar_system_id = int(self.cleaned_data["eve_solar_system_2"])
 
         if commit:
             timer.save()

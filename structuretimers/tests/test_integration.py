@@ -16,6 +16,7 @@ from structuretimers.tests.testdata.factory import (
     DiscordWebhookFactory,
     EveSolarSystemLowSecFactory,
     NotificationRuleFactory,
+    ScheduledNotificationFactory,
     TimerFactory,
     UserNoAccessFactory,
     UserWithAccessFactory,
@@ -136,6 +137,28 @@ class TestEditTimer(NoSocketsTestCase):
         self.assertRedirects(response, self.timer_list_url)
         timer.refresh_from_db()
         self.assertEqual(timer.owner_name, owner_name)
+
+    def test_should_keep_notifications_when_edit_does_not_affect_rules(self):
+        # given
+        user = UserWithCreateFactory()
+        timer: Timer = TimerFactory(user=user)
+        notification = ScheduledNotificationFactory(
+            timer=timer, notification_rule=NotificationRuleFactory()
+        )
+        self.client.force_login(user)
+        form_data = _make_form_data_from_timer(timer) | {"owner_name": "The Boys"}
+
+        # when
+        self.client.post(
+            reverse("structuretimers:edit", args=[timer.pk]), data=form_data
+        )
+
+        # then
+        timer.refresh_from_db()
+        self.assertEqual(timer.owner_name, "The Boys")
+        self.assertTrue(
+            ScheduledNotification.objects.filter(pk=notification.pk).exists()
+        )
 
     def test_user_without_permission_can_not_open_page(self):
         # given

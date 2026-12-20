@@ -6,6 +6,7 @@ from celery import shared_task
 
 from django.contrib.auth.models import User
 from django.db import DatabaseError, transaction
+from django.db.models import QuerySet
 from django.utils.timezone import now
 from esi.decorators import rate_limit_retry_task
 
@@ -100,6 +101,14 @@ def send_scheduled_notification(self, scheduled_notification_pk: int) -> None:
         )
         return
 
+    if not notification_rule.is_matching_timer(timer):
+        logger.info(
+            "Discarding scheduled notification %r, because the timer no longer "
+            "matches the rule.",
+            scheduled_notification,
+        )
+        return
+
     logger.info(
         "Sending notifications for timer '%s' and rule '%s'",
         timer,
@@ -157,9 +166,15 @@ def dispatch_scheduled_notifications() -> None:
         )
 
 
-@shared_task(base=QueueOnce, acks_late=True)
-def schedule_notifications_for_timer(timer_pk: int, is_new: bool = False) -> None:
-    """Schedule notifications for this timer based on notification rules."""
+@shared_task(acks_late=True)
+def schedule_notifications_for_timer(
+    timer_pk: int, is_new: bool = False, skip_due: bool = False
+) -> None:
+    """Schedule notifications for this timer based on notification rules.
+
+    Set ``skip_due`` when the date has not changed,
+    because notifications that are already due may have been sent before.
+    """
     timer: Timer = Timer.objects.select_related_for_matching().get(pk=timer_pk)
     if not timer.date:
         raise ValueError(f"Not supported for preliminary timers: {timer}")
@@ -188,9 +203,16 @@ def schedule_notifications_for_timer(timer_pk: int, is_new: bool = False) -> Non
 
     # trigger: scheduled time reached
     with transaction.atomic():
-        # remove existing scheduled notifications if date has changed
+        matching_rules: QuerySet[NotificationRule] = NotificationRule.objects.filter(
+            is_enabled=True,
+            trigger=NotificationRule.Trigger.SCHEDULED_TIME_REACHED,
+        ).conforms_with_timer(timer)
+
+        # remove scheduled notifications with an old date or a rule that doesn't match
         obj: ScheduledNotification
-        for obj in timer.scheduled_notifications.exclude(timer_date=timer.date):
+        for obj in timer.scheduled_notifications.exclude(
+            timer_date=timer.date, notification_rule__in=matching_rules
+        ):
             obj.delete()
             logger.info(
                 "Removed stale notification for timer #%d, rule #%d",
@@ -199,10 +221,10 @@ def schedule_notifications_for_timer(timer_pk: int, is_new: bool = False) -> Non
             )
 
         # schedule new notifications
-        for notification_rule in NotificationRule.objects.filter(
-            is_enabled=True,
-            trigger=NotificationRule.Trigger.SCHEDULED_TIME_REACHED,
-        ).conforms_with_timer(timer):
+        for notification_rule in matching_rules:
+            time_before = dt.timedelta(minutes=notification_rule.scheduled_time)
+            if skip_due and timer.date - time_before <= now():
+                continue
             timer.schedule_notification(notification_rule=notification_rule)
 
 
