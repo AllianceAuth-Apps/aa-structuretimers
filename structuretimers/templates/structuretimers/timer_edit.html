@@ -3,8 +3,8 @@
 {% load static %}
 {% load i18n %}
 
-{% block content %}
-    <div class="row">
+{% block details %}
+    <div class="row justify-content-center">
         <div class="col col-lg-8">
             <div class="card">
                 <div class="card-body">
@@ -39,7 +39,7 @@
     </div>
 
     {{ LANGUAGE_CODE|json_script:"language-code-data" }}
-{% endblock content %}
+{% endblock details %}
 
 {% block extra_css %}
     <link href="{% static 'structuretimers/vendor/select2-4.1.0-beta.1/select2.min.css' %}" rel="stylesheet">

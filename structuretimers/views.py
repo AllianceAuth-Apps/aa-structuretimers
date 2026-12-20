@@ -15,6 +15,7 @@ from django.utils.html import escape, format_html, format_html_join
 from django.utils.safestring import mark_safe
 from django.utils.timezone import now
 from django.utils.translation import gettext as _
+from django.utils.translation import gettext_lazy
 from django.views import View
 from django.views.generic import (
     CreateView,
@@ -35,7 +36,6 @@ from app_utils.views import (
     yesno_str,
 )
 
-from structuretimers import __title__
 from structuretimers.app_settings import (
     STRUCTURETIMERS_DEFAULT_PAGE_LENGTH,
     STRUCTURETIMERS_PAGING_ENABLED,
@@ -54,9 +54,23 @@ def bootstrap5_label_html(text: str, label: str = "secondary") -> str:
     return format_html('<span class="badge text-bg-{}">{}</span>', label, text)
 
 
-class TimerListView(LoginRequiredMixin, PermissionRequiredMixin, TemplateView):
+class PageTitleMixin:
+    """Add the page title to the context, for the page header and browser tab."""
+
+    page_title = ""
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["page_title"] = self.page_title
+        return context
+
+
+class TimerListView(
+    LoginRequiredMixin, PermissionRequiredMixin, PageTitleMixin, TemplateView
+):
     """View for showing a list of timer."""
 
+    page_title = gettext_lazy("Timers")
     template_name = "structuretimers/timer_list.html"
     permission_required = "structuretimers.basic_access"
 
@@ -81,7 +95,6 @@ class TimerListView(LoginRequiredMixin, PermissionRequiredMixin, TemplateView):
             {
                 "current_time": now().strftime("%H:%M"),
                 "max_hours_expired": MAX_HOURS_PASSED,
-                "title": __title__,
                 "data_tables_page_length": STRUCTURETIMERS_DEFAULT_PAGE_LENGTH,
                 "data_tables_paging": STRUCTURETIMERS_PAGING_ENABLED,
                 "selected_staging_system": selected_staging_system,
@@ -346,17 +359,13 @@ class TimerDetailDataView(LoginRequiredMixin, PermissionRequiredMixin, DetailVie
         )
 
 
-class TimerManagementView(LoginRequiredMixin, PermissionRequiredMixin, View):
+class TimerManagementView(
+    LoginRequiredMixin, PermissionRequiredMixin, PageTitleMixin, View
+):
     """View for editing a timer."""
 
     model = Timer
     form_class = TimerForm
-    title = _("Edit Structure Timer")
-
-    def get_context_data(self, **kwargs):
-        context = super().get_context_data(**kwargs)
-        context["title"] = self.title
-        return context
 
     def send_success_message(self, keyword: str) -> None:
         """Inform user about result of his action via message."""
@@ -378,7 +387,7 @@ class CreateTimerView(TimerManagementView, AddUpdateMixin, CreateView):
         "structuretimers.basic_access",
         "structuretimers.create_timer",
     )
-    title = _("Create New Timer")
+    page_title = gettext_lazy("Create New Timer")
 
     def form_valid(self, form):
         result = super().form_valid(form)
@@ -416,6 +425,7 @@ class EditTimerMixin:
 
 class EditTimerView(EditTimerMixin, TimerManagementView, AddUpdateMixin, UpdateView):
     template_name_suffix = "_update_form"
+    page_title = gettext_lazy("Edit Timer")
 
     def form_valid(self, form):
         result = super().form_valid(form)
@@ -424,6 +434,8 @@ class EditTimerView(EditTimerMixin, TimerManagementView, AddUpdateMixin, UpdateV
 
 
 class CopyTimerView(CreateTimerView):
+    page_title = gettext_lazy("Copy Timer")
+
     def get_form_kwargs(self):
         kwargs = super().get_form_kwargs()
         old_obj = get_object_or_404(
@@ -437,9 +449,14 @@ class CopyTimerView(CreateTimerView):
 
 
 class RemoveTimerView(
-    EditTimerMixin, LoginRequiredMixin, PermissionRequiredMixin, DeleteView
+    EditTimerMixin,
+    LoginRequiredMixin,
+    PermissionRequiredMixin,
+    PageTitleMixin,
+    DeleteView,
 ):
     model = Timer
+    page_title = gettext_lazy("Delete Timer")
 
     def get_success_url(self) -> str:
         return self.object.get_absolute_url()

@@ -2,12 +2,11 @@
 {% load django_bootstrap5 %}
 {% load i18n %}
 
-{% block content %}
-    <div class="row">
+{% block details %}
+    <div class="row justify-content-center">
         <div class="col col-lg-8">
             <div class="card">
                 <div class="card-body">
-                    <h5 class="card-title">{% translate "Delete Structure Timer" %}</h5>
                     <form action="" method="post" id="confirm-delete-form">
                         {% csrf_token %}
                         {% bootstrap_form form %}
@@ -24,4 +23,4 @@
             </div>
         </div>
     </div>
-{% endblock content %}
+{% endblock details %}
