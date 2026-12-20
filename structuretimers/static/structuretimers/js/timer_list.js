@@ -245,7 +245,7 @@ $(document).ready(function () {
     ];
     let idxStart = 8;
     let columnDefs = [
-        { sortable: false, targets: [idxStart - 1] },
+        { sortable: false, searchable: false, targets: [idxStart - 1] },
         createVisibleColumDef(idxStart),
     ];
 
@@ -313,7 +313,7 @@ $(document).ready(function () {
         paging: dataTablesPaging,
         pageLength: dataTablesPageLength,
         columnDefs: [
-            { sortable: false, targets: [6] },
+            { sortable: false, searchable: false, targets: [6] },
             createVisibleColumDef(7),
         ],
         createdRow: markTimerRow,

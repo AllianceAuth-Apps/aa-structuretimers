@@ -31,7 +31,6 @@ from allianceauth.eveonline.evelinks import dotlan
 from allianceauth.services.hooks import get_extension_logger
 from app_utils.views import (
     JSONResponseMixin,
-    fontawesome_link_button_html,
     link_html,
     yesno_str,
 )
@@ -290,60 +289,96 @@ class TimerListDataView(
         )
         return format_html("{}<br>{}", light_years_text, jumps_text)
 
-    def _get_data_actions(self, timer: Timer):
-        actions = ""
-        if timer.details_image_url or timer.details_notes:
-            disabled_html = ""
-            button_type = "primary"
-            data_toggle = mark_safe(
-                'data-bs-toggle="modal" data-bs-target="#modalTimerDetails" '
-            )
-            title = "Show details of this timer"
-        else:
-            button_type = "secondary"
-            disabled_html = mark_safe(" disabled")
-            data_toggle = ""
-            title = "No details available"
-        actions += (
-            format_html(
-                '<button type="button" id="timerboardBtnDetails" '
-                'class="btn btn-{}" title="{}"'
-                "{}"
-                'data-timerpk="{}"{}>'
+    def _get_data_actions(self, timer: Timer) -> str:
+        details_button = self._details_button_html(timer)
+        actions_menu = self._actions_menu_html(timer)
+        if not actions_menu:
+            return details_button
+        return format_html("{}&nbsp;{}", details_button, actions_menu)
+
+    def _details_button_html(self, timer: Timer) -> str:
+        if not timer.details_image_url and not timer.details_notes:
+            # An invisible button keeps the menu button at the same place in all rows.
+            return mark_safe(
+                '<button type="button" class="btn btn-secondary invisible" '
+                'aria-hidden="true" disabled>'
                 '<i class="fas fa-search-plus"></i>'
-                "</button>",
-                button_type,
-                title,
-                data_toggle,
-                timer.pk,
-                disabled_html,
+                "</button>"
             )
-            + "&nbsp;"
+        return format_html(
+            '<button type="button" class="btn btn-secondary" title="{}" '
+            'data-bs-toggle="modal" data-bs-target="#modalTimerDetails" '
+            'data-timerpk="{}">'
+            '<i class="fas fa-search-plus"></i>'
+            "</button>",
+            _("Show details of this timer"),
+            timer.pk,
         )
-        if timer.user_can_edit(self.request.user):
-            actions += (
-                fontawesome_link_button_html(
-                    reverse("structuretimers:delete", args=(timer.pk,)),
-                    "far fa-trash-alt",
-                    "danger",
-                    "Delete this timer",
-                )
-                + "&nbsp;"
-                + fontawesome_link_button_html(
+
+    def _actions_menu_html(self, timer: Timer) -> str:
+        """Return a dropdown menu with the actions the user may do on this timer.
+
+        Returns an empty string when the user may do none.
+        The fixed popper strategy keeps the menu from being clipped
+        by the scrolling table container.
+        """
+        user = self.request.user
+        can_edit = timer.user_can_edit(user)
+        items = []
+        if can_edit:
+            items.append(
+                self._menu_item_html(
                     reverse("structuretimers:edit", args=(timer.pk,)),
                     "far fa-edit",
-                    "warning",
-                    "Edit this timer",
+                    _("Edit"),
                 )
             )
-        if self.request.user.has_perm("structuretimers.create_timer"):
-            actions += "&nbsp;" + fontawesome_link_button_html(
-                reverse("structuretimers:copy", args=(timer.pk,)),
-                "far fa-copy",
-                "success",
-                "Copy this timer",
+        if user.has_perm("structuretimers.create_timer"):
+            items.append(
+                self._menu_item_html(
+                    reverse("structuretimers:copy", args=(timer.pk,)),
+                    "far fa-copy",
+                    _("Copy"),
+                )
             )
-        return actions
+        if can_edit:
+            items.append(mark_safe('<li><hr class="dropdown-divider"></li>'))
+            items.append(
+                self._menu_item_html(
+                    reverse("structuretimers:delete", args=(timer.pk,)),
+                    "far fa-trash-alt",
+                    _("Delete"),
+                    css_class="text-danger",
+                )
+            )
+        if not items:
+            return ""
+
+        label = _("More actions")
+        return format_html(
+            '<div class="dropdown d-inline-block">'
+            '<button type="button" class="btn btn-secondary" title="{}" '
+            'aria-label="{}" aria-expanded="false" data-bs-toggle="dropdown" '
+            'data-bs-popper-config=\'{{"strategy":"fixed"}}\'>'
+            '<i class="fas fa-ellipsis-v"></i>'
+            "</button>"
+            '<ul class="dropdown-menu dropdown-menu-end">{}</ul>'
+            "</div>",
+            label,
+            label,
+            format_html_join("", "{}", ((item,) for item in items)),
+        )
+
+    @staticmethod
+    def _menu_item_html(url: str, icon: str, text: str, css_class: str = "") -> str:
+        classes = f"dropdown-item {css_class}".strip()
+        return format_html(
+            '<li><a class="{}" href="{}"><i class="{} fa-fw me-2"></i>{}</a></li>',
+            classes,
+            url,
+            icon,
+            text,
+        )
 
 
 class TimerDetailDataView(LoginRequiredMixin, PermissionRequiredMixin, DetailView):
