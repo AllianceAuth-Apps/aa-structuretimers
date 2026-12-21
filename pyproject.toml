@@ -32,9 +32,7 @@ dependencies = [
     "dhooks-lite>=2.1",
     "django-eveuniverse>=2.3",
     "django-multiselectfield",
-    "puremagic",
     "redis-simple-mq>=2.1",
-    "requests",
 ]
 
 [project.optional-dependencies]

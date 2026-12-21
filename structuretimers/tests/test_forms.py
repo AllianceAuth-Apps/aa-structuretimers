@@ -1,8 +1,7 @@
 import datetime as dt
 from unittest.mock import Mock, patch
 
-from requests.exceptions import ConnectionError as NewConnectionError
-from requests.exceptions import HTTPError, Timeout
+from django.test import override_settings
 
 from app_utils.testing import NoSocketsTestCase
 
@@ -17,20 +16,8 @@ from structuretimers.tests.testdata.factory import (
     UserWithAccessFactory,
 )
 
-from .testdata import test_image_filename
-
 FORMS_PATH = "structuretimers.forms"
 MODELS_PATH = "structuretimers.models"
-
-
-def bytes_from_file(filename, chunksize=8192):
-    with open(filename, "rb") as f:
-        while True:
-            chunk = f.read(chunksize)
-            if chunk:
-                yield from chunk
-            else:
-                break
 
 
 def create_form_data(**kwargs):
@@ -198,103 +185,77 @@ class TestTimerFormIsValid(NoSocketsTestCase):
         # when / then
         self.assertFalse(form.is_valid())
 
-    @patch(FORMS_PATH + ".requests.get", spec=True)
-    def test_should_create_timer_with_valid_details_image(self, mock_get):
+    @patch("requests.get")
+    def test_should_accept_details_image_url_without_loading_it(self, mock_get):
         # given
-        image_file = bytearray(bytes_from_file(test_image_filename()))
-        mock_get.return_value.content = image_file
         form_data = create_form_data(
             days_left=0,
             hours_left=3,
             minutes_left=30,
-            details_image_url="http://www.example.com/image.png",
+            details_image_url="https://i.imgur.com/mcypNRg.png",
         )
         form = TimerForm(data=form_data)
-        # when / then
-        self.assertTrue(form.is_valid())
+        # when
+        result = form.is_valid()
+        # then
+        self.assertTrue(result)
+        mock_get.assert_not_called()
 
-    @patch(FORMS_PATH + ".requests.get", spec=True)
-    def test_should_not_allow_invalid_link_for_detail_images(self, mock_get):
-        # given
-        image_file = bytearray(bytes_from_file(test_image_filename()))
-        mock_get.return_value.content = image_file
-        form_data = create_form_data(
-            days_left=0,
-            hours_left=3,
-            minutes_left=30,
-            details_image_url="invalid-url",
-        )
-        form = TimerForm(data=form_data)
-        # when / then
-        self.assertFalse(form.is_valid())
-
-    @patch(FORMS_PATH + ".requests.get", spec=True)
-    def test_should_show_error_when_image_can_not_be_loaded_1(self, mock_get):
-        # given
-        mock_get.side_effect = NewConnectionError
-        form_data = create_form_data(
-            days_left=0,
-            hours_left=3,
-            minutes_left=30,
-            details_image_url="http://www.example.com/image.png",
-        )
-        form = TimerForm(data=form_data)
-        # when / then
-        self.assertFalse(form.is_valid())
-
-    @patch(FORMS_PATH + ".requests.get", spec=True)
-    def test_should_show_error_when_image_can_not_be_loaded_2(self, mock_get):
-        # given
-        mock_get.side_effect = HTTPError
-        form_data = create_form_data(
-            days_left=0,
-            hours_left=3,
-            minutes_left=30,
-            details_image_url="http://www.example.com/image.png",
-        )
-        form = TimerForm(data=form_data)
-        # when / then
-        self.assertFalse(form.is_valid())
-
-    @patch(FORMS_PATH + ".requests.get", spec=True)
-    def test_should_show_error_when_image_can_not_be_loaded_3(self, mock_get):
-        # given
-        mock_get.side_effect = Timeout
-        form_data = create_form_data(
-            days_left=0,
-            hours_left=3,
-            minutes_left=30,
-            details_image_url="http://www.example.com/image.png",
-        )
-        form = TimerForm(data=form_data)
-        # when / then
-        self.assertFalse(form.is_valid())
-
-    @patch(FORMS_PATH + ".requests.get", spec=True)
-    def test_should_show_error_when_content_is_not_a_valid_image(self, mock_get):
+    @patch("requests.get")
+    def test_should_not_allow_invalid_details_image_url(self, mock_get):
         cases = [
-            ("unidentifiable content", b"\x01\x02\x03\x04"),
-            ("empty content", b""),
+            ("no url", "invalid-url"),
+            ("ftp scheme", "ftp://www.example.com/image.png"),
         ]
-        for name, content in cases:
+        for name, url in cases:
             with self.subTest(name=name):
                 # given
-                mock_get.return_value.content = content
                 form_data = create_form_data(
                     days_left=0,
                     hours_left=3,
                     minutes_left=30,
-                    details_image_url="http://www.example.com/image.png",
+                    details_image_url=url,
                 )
                 form = TimerForm(data=form_data)
                 # when
                 result = form.is_valid()
                 # then
                 self.assertFalse(result)
-                self.assertIn(
-                    "URL does not point to a valid image file",
-                    str(form.errors["details_image_url"]),
+                self.assertEqual(
+                    form.errors["details_image_url"], ["Enter a valid URL."]
                 )
+
+    @override_settings(SITE_URL="https://auth.example.com")
+    def test_should_not_allow_details_image_url_on_this_site(self):
+        cases = [
+            ("site host", "https://auth.example.com/groups/", False),
+            (
+                "site host other case and port",
+                "http://AUTH.example.com:8080/a.png",
+                False,
+            ),
+            ("other subdomain", "https://forum.example.com/a.png", True),
+            ("other site", "https://i.imgur.com/a.png", True),
+        ]
+        for name, url, want in cases:
+            with self.subTest(name=name):
+                # given
+                form_data = create_form_data(
+                    days_left=0,
+                    hours_left=3,
+                    minutes_left=30,
+                    details_image_url=url,
+                )
+                form = TimerForm(data=form_data)
+                # when
+                result = form.is_valid()
+                # then
+                self.assertEqual(result, want)
+                if not want:
+                    self.assertEqual(
+                        form.errors["details_image_url"],
+                        ["Images from this site can not be used."],
+                    )
 
     def test_should_allow_theft_timer_for_skyhook_only(self):
         cases = [

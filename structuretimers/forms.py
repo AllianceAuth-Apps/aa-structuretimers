@@ -2,13 +2,12 @@
 
 import datetime as dt
 from typing import Any
-
-import puremagic
-import requests
+from urllib.parse import urlparse
 
 from django import forms
+from django.conf import settings
 from django.core.exceptions import ValidationError
-from django.core.validators import MaxValueValidator, MinValueValidator
+from django.core.validators import MaxValueValidator, MinValueValidator, URLValidator
 from django.utils.html import format_html
 from django.utils.safestring import mark_safe
 from django.utils.timezone import now
@@ -24,6 +23,24 @@ from .models import Timer
 logger = get_extension_logger(__name__)
 
 DATETIME_FORMAT = "%Y-%m-%d %H:%M"
+
+
+class _ExternalImageURLField(forms.URLField):
+    """A URL field for images on other sites: only http and https URLs.
+
+    URLs on this site are rejected, because every viewer's browser requests the image
+    with their session cookie, which would turn a GET action into a forged request.
+    """
+
+    default_validators = [URLValidator(schemes=["http", "https"])]
+
+    def validate(self, value):
+        super().validate(value)
+        site_host = urlparse(getattr(settings, "SITE_URL", "")).hostname
+        if value and site_host and urlparse(value).hostname == site_host:
+            raise ValidationError(
+                _("Images from this site can not be used."), code="own_site"
+            )
 
 
 class TimerForm(forms.ModelForm):
@@ -93,7 +110,7 @@ class TimerForm(forms.ModelForm):
         widget=forms.NumberInput(attrs=TIME_REMAINING_WIDGET_ATTRS),
         help_text=TIME_REMAINING_HELP_TEXT,
     )
-    details_image_url = forms.URLField(
+    details_image_url = _ExternalImageURLField(
         required=False,
         help_text=_("Paste a public URL to an image into this field."),
     )
@@ -148,9 +165,6 @@ class TimerForm(forms.ModelForm):
 
         if cleaned_data.get("structure_type_2"):
             self._clean_structure_type(cleaned_data)
-
-        if cleaned_data.get("details_image_url"):
-            self._clean_image(cleaned_data)
 
         days_left = cleaned_data.get("days_left")
         hours_left = cleaned_data.get("hours_left")
@@ -219,47 +233,6 @@ class TimerForm(forms.ModelForm):
         self.fields["eve_solar_system_2"].widget.choices = [
             (str(solar_system.id), solar_system.name)
         ]
-
-    @staticmethod
-    def _clean_image(cleaned_data: dict[str, Any]):
-        details_image_url = cleaned_data.get("details_image_url", "")
-        try:
-            r = requests.get(details_image_url, stream=True, timeout=(3.0, 10.0))
-            r.raise_for_status()
-        except requests.exceptions.RequestException as ex:
-            logger.warning(
-                "Failed to load image from URL: %s", details_image_url, exc_info=True
-            )
-            raise forms.ValidationError(
-                {
-                    "details_image_url": _(
-                        "Failed to load image file. Please double check URL."
-                    )
-                },
-                code="details_url_failed_to_load",
-            ) from ex
-
-        try:
-            image_type = puremagic.from_string(r.content, mime=True)
-        except (puremagic.PureError, ValueError):  # ValueError: empty content
-            image_type = None
-        if image_type not in {"image/gif", "image/jpeg", "image/png"}:
-            logger.warning(
-                "%s is not a valid image type for URL: %s",
-                image_type,
-                details_image_url,
-            )
-            raise forms.ValidationError(
-                {
-                    "details_image_url": _(
-                        _(
-                            "URL does not point to a valid image file. "
-                            "Valid types are: gif, jpeg, png"
-                        )
-                    )
-                },
-                code="details_url_unsupported_type",
-            )
 
     def save(self, commit=True):
         """Save the timer with its calculated date and the owner of new timers."""
