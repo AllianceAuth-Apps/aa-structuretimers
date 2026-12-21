@@ -98,6 +98,14 @@ class FakeElement {
         this.content = content;
     }
 
+    text(content) {
+        this.textContent = content;
+    }
+
+    attr(name, value) {
+        this.attributes = { ...this.attributes, [name]: value };
+    }
+
     on(eventName, handler) {
         this._handlers[eventName] = handler;
     }
@@ -600,5 +608,37 @@ describe("handleTimerDetailsModal", () => {
         openModal(elements);
         // then
         assert.equal(elements.modalLoadError.content, "");
+    });
+});
+
+describe("handleDeleteTimerModal", () => {
+    test("should show the clicked timer in the delete modal", () => {
+        // given
+        const elements = {
+            modalDeleteTimer: new FakeElement(),
+            formDeleteTimer: new FakeElement(),
+            deleteTimerName: new FakeElement(),
+        };
+        const ctx = loadTimerListJs(elements);
+        ctx.handleDeleteTimerModal();
+        const button = new FakeElement({
+            data: {
+                url: "/structuretimers/remove/42",
+                name: "Armor timer for <b>Alpha</b>",
+            },
+        });
+        // when
+        elements.modalDeleteTimer.trigger("show.bs.modal", {
+            relatedTarget: button,
+        });
+        // then
+        assert.deepEqual(elements.formDeleteTimer.attributes, {
+            action: "/structuretimers/remove/42",
+        });
+        assert.equal(
+            elements.deleteTimerName.textContent,
+            "Armor timer for <b>Alpha</b>"
+        );
+        assert.equal(elements.deleteTimerName.content, null); // not set as HTML
     });
 });

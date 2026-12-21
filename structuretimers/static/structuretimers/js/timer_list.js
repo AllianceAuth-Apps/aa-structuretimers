@@ -195,6 +195,15 @@ function markRowAsPassed(row, data) {
     markTimerRow(row, data);
 }
 
+/* show the timer of the clicked menu entry in the delete modal */
+function handleDeleteTimerModal() {
+    $("#modalDeleteTimer").on("show.bs.modal", function (event) {
+        const button = $(event.relatedTarget);
+        $("#formDeleteTimer").attr("action", button.data("url"));
+        $("#deleteTimerName").text(button.data("name"));
+    });
+}
+
 $(document).ready(function () {
     /* retrieve generated data from HTML page */
     const elem = document.getElementById("dataExport");
@@ -221,6 +230,7 @@ $(document).ready(function () {
     $('button[data-bs-target="#' + tabId + '"]').tab("show");
 
     handleTimerDetailsModal(getTimerDataUrl);
+    handleDeleteTimerModal();
 
     /* build dataTables */
     let columns = [

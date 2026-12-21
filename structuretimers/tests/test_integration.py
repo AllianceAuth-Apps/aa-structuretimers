@@ -257,8 +257,8 @@ class TestDeleteTimer(NoSocketsTestCase):
         self.client.force_login(user)
 
         # when
-        response = self.client.get(reverse("structuretimers:delete", args=[timer.pk]))
-        self.assertEqual(response.status_code, HTTPStatus.OK)
+        response = self.client.get(self.timer_list_url)
+        self.assertContains(response, 'id="modalDeleteTimer"')
 
         response = self.client.post(reverse("structuretimers:delete", args=[timer.pk]))
 
@@ -273,10 +273,11 @@ class TestDeleteTimer(NoSocketsTestCase):
         self.client.force_login(user)
 
         # when
-        response = self.client.get(reverse("structuretimers:delete", args=[timer.pk]))
+        response = self.client.post(reverse("structuretimers:delete", args=[timer.pk]))
 
         # then
         self.assertEqual(response.status_code, HTTPStatus.FORBIDDEN)
+        self.assertTrue(Timer.objects.filter(pk=timer.pk).exists())
 
     def test_manager_can_delete_timer_from_other(self):
         # given
@@ -285,8 +286,8 @@ class TestDeleteTimer(NoSocketsTestCase):
         self.client.force_login(user)
 
         # when
-        response = self.client.get(reverse("structuretimers:delete", args=[timer.pk]))
-        self.assertEqual(response.status_code, HTTPStatus.OK)
+        response = self.client.get(self.timer_list_url)
+        self.assertContains(response, 'id="modalDeleteTimer"')
 
         response = self.client.post(reverse("structuretimers:delete", args=[timer.pk]))
 

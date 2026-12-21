@@ -4,6 +4,7 @@ from http import HTTPStatus
 from unittest.mock import Mock, patch
 
 from django.contrib.auth.models import User
+from django.contrib.messages import get_messages
 from django.db import connection
 from django.http import HttpResponse
 from django.test.utils import CaptureQueriesContext
@@ -453,7 +454,7 @@ class TestTimerListData(NoSocketsTestCase):
 def menu_entries(actions_html: str) -> list[str]:
     """Return the entries of an actions menu in order, with "---" for a divider."""
     entries = re.findall(
-        r'<i class="[^"]*"></i>([^<]+)</a>|(dropdown-divider)', actions_html
+        r'<i class="[^"]*"></i>([^<]+)</(?:a|button)>|(dropdown-divider)', actions_html
     )
     return [text if text else "---" for text, _ in entries]
 
@@ -517,9 +518,10 @@ class TestTimerListDataActions(NoSocketsTestCase):
         self.assertEqual(menu_entries(actions), ["Edit", "Copy", "---", "Delete"])
         self.assertIn(reverse("structuretimers:edit", args=[timer.pk]), actions)
         delete_url = reverse("structuretimers:delete", args=[timer.pk])
-        self.assertIn(
-            f'<a class="dropdown-item text-danger" href="{delete_url}">', actions
-        )
+        self.assertIn('data-bs-target="#modalDeleteTimer"', actions)
+        self.assertIn(f'data-url="{delete_url}"', actions)
+        self.assertIn(f'data-name="{timer}"', actions)
+        self.assertNotIn(f'href="{delete_url}"', actions)
         self.assertIn('"strategy":"fixed"', actions)  # not clipped by the table
 
     def test_should_show_edit_and_delete_for_manager_without_create(self):
@@ -532,6 +534,18 @@ class TestTimerListDataActions(NoSocketsTestCase):
 
         # then
         self.assertEqual(menu_entries(actions), ["Edit", "---", "Delete"])
+
+    def test_should_escape_timer_name_for_delete_modal(self):
+        # given
+        user = UserWithCreateFactory()
+        timer = TimerFactory(user=user, structure_name='<b>"Evil"</b>')
+
+        # when
+        actions = self._get_actions(timer, user)
+
+        # then
+        self.assertNotIn("<b>", actions)
+        self.assertIn("&lt;b&gt;&quot;Evil&quot;&lt;/b&gt;", actions)
 
 
 class TestDetailView(NoSocketsTestCase):
@@ -661,6 +675,7 @@ class TestEditRemoveTimerView(NoSocketsTestCase):
     def test_should_allow_manager_to_delete_any_timer(self):
         # given
         timer = TimerFactory()
+        timer_name = str(timer)
         self.client.force_login(UserWithManageFactory())
 
         # when
@@ -668,7 +683,22 @@ class TestEditRemoveTimerView(NoSocketsTestCase):
 
         # then
         self.assertEqual(response.status_code, HTTPStatus.FOUND)
+        self.assertEqual(response.url, reverse("structuretimers:timer_list"))
         self.assertFalse(Timer.objects.filter(pk=timer.pk).exists())
+        messages = [str(m) for m in get_messages(response.wsgi_request)]
+        self.assertEqual(messages, [f"Deleted {timer_name}."])
+
+    def test_should_not_delete_timer_on_get(self):
+        # given
+        timer = TimerFactory()
+        self.client.force_login(UserWithManageFactory())
+
+        # when
+        response = self.client.get(reverse("structuretimers:delete", args=[timer.pk]))
+
+        # then
+        self.assertEqual(response.status_code, HTTPStatus.METHOD_NOT_ALLOWED)
+        self.assertTrue(Timer.objects.filter(pk=timer.pk).exists())
 
     @patch(
         "structuretimers.models._task_calc_timer_distances_for_all_staging_systems",
@@ -897,16 +927,6 @@ class TestPageTitles(NoSocketsTestCase):
         )
         # then
         self.assertPageTitle(response, "Edit Timer")
-
-    def test_should_show_title_on_delete_page(self):
-        # given
-        self.client.force_login(self.user)
-        # when
-        response = self.client.get(
-            reverse("structuretimers:delete", args=[self.timer.pk])
-        )
-        # then
-        self.assertPageTitle(response, "Delete Timer")
 
 
 class TestAppMenu(NoSocketsTestCase):
