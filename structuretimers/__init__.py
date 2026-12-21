@@ -1,6 +1,4 @@
-"""An app for keeping track of Eve Online structure timers
-with Alliance Auth and Discord.
-"""
+"""Keep track of structure timers and get notified on Discord."""
 
 default_app_config = "structuretimers.apps.StructureTimersConfig"
 

@@ -1,80 +1,56 @@
-# Structure Timers II
+<div align="center">
 
-An app for keeping track of Eve Online structure timers with Alliance Auth and Discord.
+<h1>Structure Timers II</h1>
 
 [![release](https://img.shields.io/pypi/v/aa-structuretimers?label=release)](https://pypi.org/project/aa-structuretimers/)
 [![python](https://img.shields.io/pypi/pyversions/aa-structuretimers)](https://pypi.org/project/aa-structuretimers/)
-[![django](https://img.shields.io/pypi/djversions/aa-structuretimers?label=django)](https://pypi.org/project/aa-structuretimers/)
-[![CI/CD Pipeline](https://github.com/AllianceAuth-Apps/aa-structuretimers/actions/workflows/ci-cd.yaml/badge.svg)](https://github.com/AllianceAuth-Apps/aa-structuretimers/actions/workflows/ci-cd.yaml)
+[![alliance auth](https://img.shields.io/badge/alliance_auth-4.x_%7C_5.x-blue)](https://gitlab.com/allianceauth/allianceauth)
+[![CI/CD](https://github.com/AllianceAuth-Apps/aa-structuretimers/actions/workflows/ci-cd.yaml/badge.svg)](https://github.com/AllianceAuth-Apps/aa-structuretimers/actions/workflows/ci-cd.yaml)
 [![codecov](https://codecov.io/github/AllianceAuth-Apps/aa-structuretimers/graph/badge.svg?token=HAHvTzJj2X)](https://codecov.io/github/AllianceAuth-Apps/aa-structuretimers)
-[![license](https://img.shields.io/badge/license-MIT-green)](https://github.com/AllianceAuth-Apps/aa-structuretimers#MIT-1-ov-file)
-[![pre-commit](https://img.shields.io/badge/pre--commit-enabled-brightgreen?logo=pre-commit&logoColor=white)](https://github.com/pre-commit/pre-commit)
-[![Code style: black](https://img.shields.io/badge/code%20style-black-000000.svg)](https://github.com/psf/black)
-[![chat](https://img.shields.io/discord/790364535294132234)](https://discord.gg/zmh52wnfvM)
 
-## Contents
+Keep track of structure timers and get notified on Discord.
 
-- [Overview](#overview)
-- [Features](#features)
-- [Screenshots](#screenshots)
-- [Installation](#installation)
-- [Settings](#settings)
-- [Notification Rules](#notification-rules)
-- [Staging system](#staging-system)
-- [Permissions](#permissions)
-- [Management commands](#management-commands)
+**[Installation](#installation)** · **[User Guide](#user-guide)** · **[Discord](https://discord.gg/zmh52wnfvM)**
 
-## Overview
+<img src="https://raw.githubusercontent.com/AllianceAuth-Apps/aa-structuretimers/main/assets/timer_list.png" width="700" alt="Structure Timers II list of current timers">
+<br><br>
 
-**Structure Timers II** is an enhanced version of the Alliance Auth's Structure Timers app. It offers many additional and useful features and an improved UI. It also provides integrations with several other community apps, e.g. aa-structures.
+</div>
 
 ## Features
 
-Here is an overview of **Structure Timers II**'s main features.
+- **Timer board**: See all upcoming timers with countdowns and their distance from your staging system
+- **Timer entry**: Create, edit and copy timers, with notes and a screenshot, e.g. of the structure's fitting
+- **Restricted timers**: Limit a timer to your corporation, your alliance, or users with OPSEC clearance
+- **Discord notifications**: Get notified about new timers and before timers come out, fully customizable
+- **Automatic timers**: Optionally, timers are added automatically from your corporation's notifications if you use [Structures](https://github.com/AllianceAuth-Apps/aa-structures)
 
-- Create and edit timers for structure and moon mining events
-- Add notes and screenshots to timers (e.g. with the structure's fitting)
-- Get automatic notifications about upcoming timers on Discord
-- Restrict timer access to your corporation, alliance or users with special clearance ("OPSEC")
-- Find timers quickly with filters and full text search
-- Automatic cleanup of elapsed timers
-- Integrated with several other community apps
+> [!NOTE]
+> Structure Timers II is an app for [Alliance Auth](https://gitlab.com/allianceauth/allianceauth), the popular community platform for managing EVE Online groups. You need a running Alliance Auth installation to use it.
 
-**Structure Timers II** is integrated with the following community apps:
+<div align="center">
 
-- [aa-structures](https://github.com/AllianceAuth-Apps/aa-structures): Automatically adds new timers from structure and moon mining notifications
-- [allianceauth-opcalendar](https://gitlab.com/paulipa/allianceauth-opcalendar): Shows timers in a calendar view and with other events
-- [allianceauth-restapi](https://gitlab.com/munsking/allianceauth-restapi): Adds a REST API for fetching and adding timers
+**Notification on Discord**
 
-## Screenshots
+<img src="https://raw.githubusercontent.com/AllianceAuth-Apps/aa-structuretimers/main/assets/discord_notification.png" alt="Timer notification on Discord">
 
-### List of timers
+</div>
 
-![timerboard](https://i.imgur.com/MNa2IGl.png)
+### Related apps
 
-### Details for a timer
+These apps work well together with Structure Timers II:
 
-![timerboard](https://i.imgur.com/ZEbl2Vc.png)
-
-### Creating a new timer
-
-![timerboard](https://i.imgur.com/LPCEQNr.png)
-
-### Notification on Discord
-
-![notification](https://i.imgur.com/Knq2bif.png)
+- [Opcalendar](https://gitlab.com/paulipa/allianceauth-opcalendar): Show your timers in a calendar together with your fleet operations
+- [REST API](https://forgejo.munsking.com/munsking/allianceauth-restapi): Fetch and add timers through a REST API
+- [Structures](https://github.com/AllianceAuth-Apps/aa-structures): Add timers automatically from structure and moon mining notifications
 
 ## Installation
 
-### Step 1 - Check Preconditions
+### Step 1 - Check prerequisites
 
-Please make sure you meet all preconditions before proceeding:
+Structure Timers II needs the app [django-eveuniverse](https://github.com/AllianceAuth-Apps/django-eveuniverse) to function. Please make sure it is installed before continuing.
 
-1. Structure Timers is a plugin for [Alliance Auth](https://gitlab.com/allianceauth/allianceauth). If you don't have Alliance Auth running already, please install it first before proceeding. (see the official [AA installation guide](https://allianceauth.readthedocs.io/en/latest/installation/auth/allianceauth/) for details)
-
-2. Structure Timers needs the app [django-eveuniverse](https://github.com/AllianceAuth-Apps/django-eveuniverse) to function. Please make sure it is installed, before continuing.
-
-Note that Structure Timers is compatible with Alliance Auth's Structure Timer app and can be installed in parallel.
+Structure Timers II can be installed next to Alliance Auth's own Structure Timers app.
 
 ### Step 2 - Install app
 
@@ -86,10 +62,9 @@ pip install aa-structuretimers
 
 ### Step 3 - Configure settings
 
-Configure your Auth settings (`local.py`) as follows:
+Add `'structuretimers'` to `INSTALLED_APPS`.
 
-- Add `'structuretimers'` to `INSTALLED_APPS`
-- Add the following lines to your settings file:
+Add the following lines to your `local.py` to enable the periodic tasks:
 
 ```python
 CELERYBEAT_SCHEDULE["structuretimers_housekeeping"] = {
@@ -98,142 +73,169 @@ CELERYBEAT_SCHEDULE["structuretimers_housekeeping"] = {
 }
 CELERYBEAT_SCHEDULE["structuretimers_dispatch_scheduled_notifications"] = {
     "task": "structuretimers.tasks.dispatch_scheduled_notifications",
-    "schedule": 60,
+    "schedule": 60,  # 1 minute
 }
 ```
 
-> **Note**: `structuretimers_dispatch_scheduled_notifications` must be added for scheduled notifications to be delivered at all, since notifications are no longer self-scheduling via Celery ETA. If you are upgrading from an earlier version, make sure to add this periodic task alongside your existing `structuretimers_housekeeping` entry.
-
-- Optional: Add additional settings if you want to change any defaults. See [Settings](#settings) for the full list.
+You can add additional settings if you want to change any defaults. See [Settings](#settings) for the full list.
 
 ### Step 4 - Finalize installation
 
-Run migrations & copy static files
+Run migrations & copy static files:
 
 ```bash
 python manage.py migrate
-python manage.py collectstatic
+python manage.py collectstatic --noinput
 ```
 
-Restart your supervisor services for Auth
+Restart your supervisor services for Auth.
 
-### Step 5 - Preload Eve Universe data
+### Step 5 - Load solar systems and structure types from ESI
 
-In order to be able to select solar systems and structure types for timers you need to preload some data from ESI once. If you already have run those commands previously you can skip this step.
-
-Load Eve Online map:
+Load the EVE Online map and the structure types once, so you can select them for timers. You can skip the map if you have loaded it before for another app.
 
 ```bash
 python manage.py eveuniverse_load_data map
-```
-
-```bash
 python manage.py structuretimers_load_eve
 ```
 
-You may want to wait until the data loading is complete before starting to create new timers.
+Please wait until the loading is complete before creating timers.
+
+> [!TIP]
+> You can monitor the progress on the Auth dashboard. As long as the task queue shows more than 0 tasks, the process is most likely still ongoing.
 
 ### Step 6 - Migrate existing timers
 
-If you have already been using the classic app from Auth, you can migrate your existing timers over to **Structure Timers II**. Just run the following command:
+This step is optional. If you have used Alliance Auth's Structure Timers app before, you can migrate your pending timers:
 
 ```bash
 python manage.py structuretimers_migrate_timers
 ```
 
-> [!NOTE]
-> We suggest migration timers before setting up notification rules to avoid potential notification spam for migrated timers.
-
-### Step 7 - Setup notification rules
-
-If you want to receive notifications about timers on Discord you can setup notification rules on the admin site. e.g. you can setup a rule to send notifications 60 minutes before a timer elapses. Please see [Notification Rules](#notification-rules) for details.
-
-### Step 8 - Setup permissions
-
-Another important step is to setup permissions, to ensure the right people have access features. Please see [Permissions](#permissions) for an overview of all permissions.
-
-## Settings
-
-Here is a list of available settings for this app. They can be configured by adding them to your Auth settings file (`local.py`).
-
 > [!TIP]
-> All settings are optional and the app will use the documented default settings if they are not used.
+> Migrate your timers before you set up notification rules, or you might get a notification for every migrated timer.
 
-Name | Description | Default
--- | -- | --
-`STRUCTURETIMERS_MAX_AGE_FOR_NOTIFICATIONS` | Grace period in minutes. A scheduled notification will still be sent if its timer elapsed less than this many minutes ago, and discarded as outdated otherwise | `15`
-`STRUCTURETIMERS_NOTIFICATIONS_ENABLED` | Whether notifications for timers are scheduled at all | `True`
-`STRUCTURETIMERS_TIMERS_OBSOLETE_AFTER_DAYS` | Minimum age in days for a timer to be considered obsolete. Obsolete timers will automatically be deleted. If you want to keep all timers, set to `None` | `30`
-`STRUCTURETIMERS_DEFAULT_PAGE_LENGTH` | Default page size for timerboard. Must be an integer value from the available options in the app. | `10`
-`STRUCTURETIMERS_PAGING_ENABLED` | Whether paging is enabled on the timerboard. | `True`
-`STRUCTURETIMER_NOTIFICATION_SET_AVATAR` | Whether structuretimers sets the name and avatar icon of a webhook. When False the webhook will use its own values as set on the platform. | `True`
+### Step 7 - Set up notification rules
 
-## Notification Rules
+If you want notifications on Discord, set up notification rules on the admin site. See [Notification rules](#notification-rules) for details.
 
-In **Structure Timers II** you can receive automatic notifications on Discord for timers by setting up notification rules. Notification rules allow you to define in detail what event and which kind of timers should trigger notifications.
+### Step 8 - Set up permissions
 
-> [!NOTE]
-> In general all rules are independent from each other and all enabled rules will be executed for every timer one by one.
+Finally, define which users and groups have access to which parts of the app. See [Permissions](#permissions) for details.
 
-### Example setup
+Congratulations! You are now ready to use Structure Timers II!
 
-Here is an example for a basic setup of rules:
+## Updating
 
-#### Example 1: Notify about every newly created timer without ping (e.g. into a scouts channel)
+```bash
+pip install -U aa-structuretimers
 
-- Trigger: New timer created
-- Scheduled Time: -
-- Webhook: YOUR-WEBHOOK
-- Ping Type: (no ping)
+python manage.py migrate
 
-#### Example 2: Notify 45 minutes before any timer elapses with ping (e.g. into the FC channel)
+python manage.py collectstatic --noinput
+```
 
-- Trigger: Scheduled time reached
-- Scheduled Time: T - 45 minutes
-- Webhook: YOUR-WEBHOOK
-- Ping Type: @here
+Finally restart your AA supervisor services.
 
-### Key concepts
+> [!IMPORTANT]
+> If you update from a version before 3.2.0, add the periodic task `structuretimers_dispatch_scheduled_notifications` to your `local.py` as shown in [Step 3](#step-3---configure-settings). Without it, no scheduled notifications are sent.
 
-Here are some key concepts. For all details please see the onscreen help text when creating rules.
+## User Guide
 
-#### Triggers
+### Notification rules
 
-Notifications can be triggered by two kinds of events:
+Notification rules define which timers trigger a notification on Discord, when, and in which channel. You set them up on the admin site under **Structure Timers / Notification rules**.
 
-- When a new timers is created
-- When the remaining time of timer has reached a defined threshold (e.g. 10 minutes before timer elapses)
+First add a webhook for each Discord channel under **Structure Timers / Discord webhooks**, with a name and the webhook URL from Discord. You can check it with the action "Send test message to selected webhooks".
 
-#### Webhooks
+All enabled rules are independent from each other and are checked for every timer.
 
-Each rule has exactly one webhook. You can of course define multiple rules for the same webhook or define rules for different webhooks.
+Each rule has:
 
-#### Timer clauses
+- **Trigger**: Send a notification when a new timer is created, or when the remaining time of a timer reaches the scheduled time
+- **Scheduled time**: For the trigger "Scheduled time reached": T - 0, 5, 10, 15, 30, 45, 60, 90 or 120 minutes
+- **Webhook**: The Discord channel the notification is sent to. You can use the same webhook for several rules.
+- **Ping type**: Whether to ping `@here`, `@everyone` or no one
+- **Timer clauses**: Optional filters for which timers match the rule. Clauses you don't set match any timer.
 
-Almost every property of a timer can be used to define rules. For example you can define to get notifications only for timers which hostile objective or only for final timers.
+These timer clauses are available:
 
-Setting a timer clause is optional - clauses that aren't set will always match any timer.
+- **Timer types, objectives, visibility, space types**: Require or exclude the selected values
+- **Corporations, alliances**: Require or exclude timers created by members of the selected corporations or alliances. This is the creator of the timer, not the owner of the structure.
+- **Regions**: Require or exclude timers in the selected regions
+- **Is important, is OPSEC**: Match any timer, only these timers, or no such timers
 
-## Staging system
+Preliminary timers never trigger notifications, because they have no date yet.
 
-You can define one or multiple staging systems. Then you can see the distance in jumps and LY from your currently selected staging system to any timer (except for WH systems).
+Here is an example for a basic setup:
 
-Staging systems can be added or modified on the admin site under: Structure Timers/Staging Systems.
+Rule | Trigger | Scheduled time | Ping type
+-- | -- | -- | --
+Every new timer, e.g. into a scouts channel | New timer created | - | (no ping)
+Every timer shortly before it comes out, e.g. into the FC channel | Scheduled time reached | T - 45 minutes | @here
+
+> [!WARNING]
+> A rule matches OPSEC and restricted timers too. If a channel is open to more people than these timers are, exclude them with the clauses "Is opsec" and "Exclude visibility".
+
+### Staging systems
+
+You can define one or more staging systems on the admin site under **Structure Timers / Staging systems**. The timer list then shows the distance in jumps and light years from the selected staging system to every timer, except for timers in wormhole space. Users can switch between staging systems on the timer list.
+
+### Timer admin page
+
+Staff members can see all timers on the admin site under **Structure Timers / Timers**, including OPSEC and restricted ones. There they can:
+
+- Send test notifications for up to 5 timers to all enabled webhooks. Restricted timers are skipped.
+- Delete timers, if they have the "delete timer" permission
 
 ## Permissions
 
-Here are all relevant permissions:
+This is an overview of all permissions used by this app. Note that the first four permissions are in the "general" section.
 
-Codename | Description
+Name | Purpose | Code
+-- | -- | --
+Can access this app and see timers | User can access the app and see the timers. Which timers a user sees depends on the timer's visibility and the other permissions. | `structuretimers.basic_access`
+Can create new timers and edit own timers | User can create timers and edit or delete their own timers. | `structuretimers.create_timer`
+Can edit and delete any timer | User can edit and delete all timers. | `structuretimers.manage_timer`
+Can create and see opsec timers | User can create and see OPSEC timers. | `structuretimers.opsec_access`
+Can view timer | Staff member can see all timers on the [timer admin page](#timer-admin-page) and send test notifications. | `structuretimers.view_timer`
+Can delete timer | Staff member can delete timers on the timer admin page. | `structuretimers.delete_timer`
+
+## Settings
+
+Here is a list of available settings for this app. They can be configured by adding them to your AA settings file (`local.py`).
+
+Note that all settings are optional and the app will use the documented default settings if they are not used.
+
+Name | Description | Default
+-- | -- | --
+`STRUCTURETIMERS_DEFAULT_PAGE_LENGTH` | Default number of timers per page on the timer list. Must be one of the options in the app: 10, 25, 50, 100 or -1 for all. | `10`
+`STRUCTURETIMERS_MAX_AGE_FOR_NOTIFICATIONS` | Grace period in minutes. A scheduled notification is still sent if its timer came out less than this many minutes ago, and discarded as outdated otherwise. | `15`
+`STRUCTURETIMERS_NOTIFICATIONS_ENABLED` | Whether notifications for timers are scheduled at all. | `True`
+`STRUCTURETIMERS_PAGING_ENABLED` | Whether the timer list is split into pages. | `True`
+`STRUCTURETIMERS_TIMERS_OBSOLETE_AFTER_DAYS` | Number of days after which past timers are deleted automatically. Set to `None` to keep all timers. | `30`
+`STRUCTURETIMER_NOTIFICATION_SET_AVATAR` | Whether notifications set the name and avatar of the webhook. When `False`, the webhook uses the name and avatar set on Discord. | `True`
+
+## Management Commands
+
+The following management commands are available to perform administrative tasks:
+
+Name | Description
 -- | --
-`general - Can access this app and see timers` | Basic permission required by anyone to access this app. Gives access to the list of timers (which timers a user sees can depend on other permissions and settings for a timers)
-`general - Can create new timers and edit own timers` | Users with this permission can create new timers and edit or delete their own timers.
-`general - Can edit and delete any timer` | Users with this permission can edit and delete any timer.
-`general - Can create and see opsec timers` | Users with this permission can create and view timers that are opsec restricted.
+`structuretimers_load_eve` | Load the structure types and other data from ESI that this app needs.
+`structuretimers_migrate_timers` | Migrate pending timers from Alliance Auth's Structure Timers app.
 
-## Management commands
+> [!TIP]
+> Run any command with `-h` to see all options.
 
-The following management commands are available:
+## Support & Contribution
 
-- **structuretimers_load_eve**: Preload all eve objects required for this app to function
-- **structuretimers_migrate_timers**: Migrate pending timers from Alliance Auth's Structure Timers app
+For bugs and feature requests, please open an [issue](https://github.com/AllianceAuth-Apps/aa-structuretimers/issues). For questions, join our [Discord](https://discord.gg/zmh52wnfvM) server.
+
+Contributions are welcome! Please discuss your idea on Discord first.
+
+## Credits
+
+Structure Timers II started as an enhanced version of the Structure Timers app that comes with Alliance Auth. Thanks to the Alliance Auth team for providing a great starting point.
+
+"EVE", "EVE Online", "CCP", and all related logos and images are trademarks or registered trademarks of CCP hf.
