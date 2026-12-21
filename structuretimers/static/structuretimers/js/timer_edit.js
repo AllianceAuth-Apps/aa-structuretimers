@@ -17,12 +17,81 @@ function shareFieldStyle(field) {
     root.setProperty('--field-shadow', style.boxShadow);
 }
 
+/* Return the URL to preview, or an empty string when the value is no http(s) URL. */
+function previewImageUrl(value) {
+    const url = value.trim();
+    return /^https?:\/\/\S+$/i.test(url) ? url : '';
+}
+
+/* Show a preview of the image a URL points to.
+Returns a function to call with the field's value. URLs are loaded after a delay,
+so that half-typed URLs are not loaded. Hosts can block their images on other
+sites, so a failed load is only shown as a hint. */
+function createImagePreview(image, message, delay) {
+    let timer = null;
+    let lastUrl = '';
+
+    function show(state) {
+        image.classList.toggle('d-none', state !== 'loaded');
+        message.classList.toggle('d-none', state !== 'failed');
+    }
+
+    image.addEventListener('load', () => show('loaded'));
+    image.addEventListener('error', () => {
+        if (image.getAttribute('src')) {
+            show('failed');
+        }
+    });
+
+    return function update(value) {
+        const url = previewImageUrl(value);
+        if (url === lastUrl) {
+            return;
+        }
+        lastUrl = url;
+        clearTimeout(timer);
+        if (!url) {
+            show('empty');
+            image.removeAttribute('src');
+            return;
+        }
+        // Browsers fire no new load event for the same URL, so keep what is shown.
+        timer = setTimeout(() => {
+            if (image.getAttribute('src') !== url) {
+                show('empty');
+                image.src = url;
+            }
+        }, delay);
+    };
+}
+
+/* Add the image preview below the details image field. */
+function setupImagePreview(field, failedText, altText) {
+    const image = document.createElement('img');
+    image.className = 'img-thumbnail mt-2 d-none';
+    image.style.maxHeight = '200px';
+    image.alt = altText;
+    const message = document.createElement('div');
+    message.className = 'form-text text-warning d-none';
+    message.textContent = failedText;
+    field.parentElement.append(image, message);
+
+    const update = createImagePreview(image, message, 500);
+    field.addEventListener('input', () => update(field.value));
+    update(field.value);
+}
+
 $(document).ready(function () {
     shareFieldStyle(document.getElementById('timer-date-field'));
 
     const elem = document.getElementById('dataExport');
     const select2SolarSystemsUrl = elem.getAttribute('data-select2SolarSystemsUrl');
     const select2StructureTypesUrl = elem.getAttribute('data-select2StructureTypesUrl');
+    setupImagePreview(
+        document.getElementById('id_details_image_url'),
+        elem.getAttribute('data-imagePreviewFailedText'),
+        elem.getAttribute('data-imagePreviewAltText')
+    );
     const myTheme = "bootstrap-5";
     const datetimepickerTheme = isDarkTheme() ? 'dark' : 'default';
     let languageCode = JSON.parse(document.getElementById('language-code-data').textContent);

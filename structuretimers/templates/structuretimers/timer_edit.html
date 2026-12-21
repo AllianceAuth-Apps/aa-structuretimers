@@ -35,7 +35,9 @@
     <div
         id="dataExport"
         data-select2SolarSystemsUrl="{% url 'structuretimers:select2_solar_systems' %}"
-        data-select2StructureTypesUrl="{% url 'structuretimers:select2_structure_types' %}">
+        data-select2StructureTypesUrl="{% url 'structuretimers:select2_structure_types' %}"
+        data-imagePreviewFailedText="{% translate 'Could not load an image from this URL.' %}"
+        data-imagePreviewAltText="{% translate 'Preview of the details image' %}">
     </div>
 
     {{ LANGUAGE_CODE|json_script:"language-code-data" }}
