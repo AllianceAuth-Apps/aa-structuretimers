@@ -144,9 +144,9 @@ Finally restart your AA supervisor services.
 
 ### Notification rules
 
-Notification rules define which timers trigger a notification on Discord, when, and in which channel. You set them up on the admin site under **Structure Timers / Notification rules**.
+Notification rules define which timers trigger a notification on Discord, when, and in which channel. You set them up on the admin site under **Structure Timers II / Notification rules**.
 
-First add a webhook for each Discord channel under **Structure Timers / Discord webhooks**, with a name and the webhook URL from Discord. You can check it with the action "Send test message to selected webhooks".
+First add a webhook for each Discord channel under **Structure Timers II / Discord webhooks**, with a name and the webhook URL from Discord. You can check it with the action "Send test message to selected webhooks".
 
 All enabled rules are independent from each other and are checked for every timer.
 
@@ -179,11 +179,11 @@ Every timer shortly before it comes out, e.g. into the FC channel | Scheduled ti
 
 ### Staging systems
 
-You can define one or more staging systems on the admin site under **Structure Timers / Staging systems**. The timer list then shows the distance in jumps and light years from the selected staging system to every timer, except for timers in wormhole space. Users can switch between staging systems on the timer list.
+You can define one or more staging systems on the admin site under **Structure Timers II / Staging systems**. The timer list then shows the distance in jumps and light years from the selected staging system to every timer, except for timers in wormhole space. Users can switch between staging systems on the timer list.
 
 ### Timer admin page
 
-Staff members can see all timers on the admin site under **Structure Timers / Timers**, including OPSEC and restricted ones. There they can:
+Staff members can see all timers on the admin site under **Structure Timers II / Timers**, including OPSEC and restricted ones. There they can:
 
 - Send test notifications for up to 5 timers to all enabled webhooks. Restricted timers are skipped.
 - Delete timers, if they have the "delete timer" permission
