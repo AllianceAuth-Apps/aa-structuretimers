@@ -344,11 +344,14 @@ class TimerListDataView(
         if can_edit:
             items.append(mark_safe('<li><hr class="dropdown-divider"></li>'))
             items.append(
-                self._menu_item_html(
+                format_html(
+                    '<li><button type="button" class="dropdown-item text-danger" '
+                    'data-bs-toggle="modal" data-bs-target="#modalDeleteTimer" '
+                    'data-url="{}" data-name="{}">'
+                    '<i class="far fa-trash-alt fa-fw me-2"></i>{}</button></li>',
                     reverse("structuretimers:delete", args=(timer.pk,)),
-                    "far fa-trash-alt",
+                    str(timer),
                     _("Delete"),
-                    css_class="text-danger",
                 )
             )
         if not items:
@@ -487,11 +490,18 @@ class RemoveTimerView(
     EditTimerMixin,
     LoginRequiredMixin,
     PermissionRequiredMixin,
-    PageTitleMixin,
     DeleteView,
 ):
+    """Delete a timer. Users confirm in a modal on the timer list."""
+
     model = Timer
-    page_title = gettext_lazy("Delete Timer")
+    http_method_names = ["post"]
+
+    def form_valid(self, form):
+        timer_name = str(self.object)
+        response = super().form_valid(form)
+        messages.success(self.request, _("Deleted %s.") % timer_name)
+        return response
 
     def get_success_url(self) -> str:
         return self.object.get_absolute_url()
