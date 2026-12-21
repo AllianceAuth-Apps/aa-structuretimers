@@ -8,4 +8,4 @@ class StructureTimersConfig(AppConfig):
 
     name = "structuretimers"
     label = "structuretimers"
-    verbose_name = "Structure Timers"
+    verbose_name = "Structure Timers II"
